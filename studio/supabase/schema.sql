@@ -66,6 +66,21 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Refuse to create a login for anyone who hasn't been invited.
+-- Uninvited emails get an error instead of a sign-in link.
+create or replace function public.block_uninvited() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if lower(coalesce(new.email,'')) = first_owner_email()
+     or exists (select 1 from invites where email = lower(coalesce(new.email,''))) then
+    return new;
+  end if;
+  raise exception 'not_invited: this email has not been invited to Ardelle Studio';
+end $$;
+drop trigger if exists block_uninvited on auth.users;
+create trigger block_uninvited before insert on auth.users
+  for each row execute function public.block_uninvited();
+
 -- If the invited person already has a login, add them straight away.
 create or replace function public.handle_new_invite() returns trigger
 language plpgsql security definer set search_path = public as $$

@@ -84,7 +84,7 @@ function signInHTML(msg=''){
 function showSignIn(msg){document.body.classList.add('out');view.innerHTML=signInHTML(msg);
  $('#signin').addEventListener('submit',async e=>{e.preventDefault();const email=$('#em').value.trim();const b=e.target.querySelector('button');b.disabled=true;
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
-  b.disabled=false;$('#simsg').textContent=error?(/not allowed|signups|not found/i.test(error.message)?'That email isn\'t on the team yet. Ask the owner to invite you.':'Could not send the link: '+error.message):'Check your email for the sign-in link. You can close this tab.'})}
+  b.disabled=false;$('#simsg').textContent=error?(/not allowed|signups|not found|not_invited|database error|saving new user/i.test(error.message)?'That email isn\'t on the team yet. Ask the owner to invite you.':'Could not send the link: '+error.message):'Check your email for the sign-in link. You can close this tab.'})}
 
 async function start(){
  const cfg=window.ARDELLE_CONFIG||{};
