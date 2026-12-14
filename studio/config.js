@@ -3,6 +3,6 @@
 // The anon key is safe to publish: the database's security rules protect the data.
 // Never put the "service_role" key here.
 window.ARDELLE_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://ltezbllreodnbmvmhctb.supabase.co',
+  supabaseAnonKey: 'sb_publishable_5LFqCKQEyrH0z2ainR9SWA_md5gxsl8'
 };
