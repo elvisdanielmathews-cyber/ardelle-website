@@ -160,6 +160,13 @@ dialog textarea{min-height:300px;font-size:14px}
 .tline{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.tline:last-child{border-bottom:0}.tline.done b{text-decoration:line-through;color:var(--mute)}
 .trow{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.trow .tick{margin-top:8px}.tbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.tmeta{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}@media(max-width:600px){.tmeta{grid-template-columns:1fr 1fr}.tmeta select:first-child{grid-column:1/-1}}
 .trow.done input[data-k=title]{text-decoration:line-through;color:var(--mute)}input.late{border-color:var(--red);color:var(--red)}
+.hint{margin:0;font-size:13px;color:var(--mute)}.clines{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.cl{display:grid;gap:8px;align-items:end;width:100%}
+.c-materials .cl{grid-template-columns:2fr .7fr 1fr 90px 44px}.c-labor .cl{grid-template-columns:2fr .7fr .8fr 1fr 90px 44px}.c-power .cl,.c-misc .cl{grid-template-columns:2fr 1fr 90px 44px}
+.cl .ct{text-align:right;font-variant-numeric:tabular-nums;padding-bottom:12px;font-size:14px}.cl .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:600px){.c-materials .cl,.c-labor .cl,.c-power .cl,.c-misc .cl{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-bottom:10px}.cl label:first-child{grid-column:1/-1}.cl .sr{position:static;width:auto;height:auto;clip:auto}}
+.csticky{position:sticky;top:16px}@media(max-width:900px){.csticky{position:static}}
+dl.cres{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:8px 0 12px;font-variant-numeric:tabular-nums}dl.cres dt{color:var(--mute);font-size:14px}dl.cres dd{margin:0;text-align:right;font-weight:600}dl.cres dd.big{font:600 30px/1 'Cormorant Garamond',serif;color:var(--gold)}
+.cbar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px}.clegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--mute)}.clegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -172,6 +179,7 @@ dialog textarea{min-height:300px;font-size:14px}
 <a href="#invoices" data-nav="invoices">Invoices</a>
 <a href="#clients" data-nav="clients">Clients</a>
 <a href="#prices" data-nav="prices">Price list</a>
+<a href="#pricing" data-nav="pricing" data-owner hidden>Pricing</a>
 <a href="#business" data-nav="business" data-owner hidden>Business details</a>
 <a href="#team" data-nav="team" data-owner hidden>Team</a>
 </nav>
@@ -182,7 +190,7 @@ dialog textarea{min-height:300px;font-size:14px}
 <dialog id="dlg"><h3 id="dlgt">Email text</h3><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Copy this into your email or text message, and attach the PDF.</p><textarea id="dlgx" aria-label="Email text"></textarea><div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="dlgc" type="button">Close</button><button class="btn pri" id="dlgcopy" type="button">Copy text</button></div></dialog>
 
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=1797258823"></script>
-<script src="app.js?v=1797258823"></script>
+<script src="config.js?v=1797258976"></script>
+<script src="app.js?v=1797258976"></script>
 </body>
 </html>

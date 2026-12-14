@@ -37,12 +37,12 @@ const SAMPLE=[
 ['Day-of coordination','Service','Up to 6 hours on site',400,false],
 ['Travel fee, per mile','Fee','Beyond 25 miles from the studio',1.25,false]];
 
-const S={settings:{...DEF},invoices:{},clients:{},catalog:{},events:{},tasks:{}};
+const S={settings:{...DEF},invoices:{},clients:{},catalog:{},events:{},tasks:{},costings:{}};
 let sb=null,mode='loading',cur=null,filter='all',q='',ready=false,me='',myRole='staff',admin=false,team={};
 const nm=id=>id===me?'you':(team[id]?.name||team[id]?.email||'a teammate');
 async function who(){}
-const TABLES=['invoices','clients','catalog','events','tasks'];
-const OPTIONAL=['events','tasks'];
+const TABLES=['invoices','clients','catalog','events','tasks','costings'];
+const OPTIONAL=['events','tasks','costings'];
 
 /* ---------- storage (Supabase) ---------- */
 const timers={},chains={},dirty=new Set();
@@ -59,6 +59,7 @@ function applyRow(col,row){
  if(dirty.has(col+'/'+row.id))return;
  if(cur&&col==='invoices'&&row.id===cur.id)return;
  if(curEv&&col==='events'&&row.id===curEv.id&&view.contains(document.activeElement))return;
+ if(curCost&&col==='costings'&&row.id===curCost.id)return;
  S[col][row.id]={...row.data,id:row.id,createdBy:row.created_by??row.data.createdBy,updatedBy:row.updated_by??row.data.updatedBy};
 }
 async function loadAll(){
@@ -141,26 +142,32 @@ const evType=ev=>ev?(ev.type==='Other'?((ev.other||'').trim()||'Other'):(ev.type
 const pill=s=>`<span class="pill ${s.split(' ')[0]}">${s}</span>`;
 
 /* ---------- routing ---------- */
-function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};return {v:['clients','prices','business','team','events'].includes(h)?h:'invoices'}}
+function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};if(h.startsWith('cost-'))return {v:'cost',id:h.slice(5)};return {v:['clients','prices','business','team','events','pricing'].includes(h)?h:'invoices'}}
 function render(){
  if(mode==='loading')return;ready=true;
  const r=route();
- for(const a of document.querySelectorAll('[data-nav]')){if(a.dataset.nav===(r.v==='invoice'?'invoices':r.v==='event'?'events':r.v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ for(const a of document.querySelectorAll('[data-nav]')){if(a.dataset.nav===(r.v==='invoice'?'invoices':r.v==='event'?'events':r.v==='cost'?'pricing':r.v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  const n=notice?`<div class="notice">${esc(notice)}</div>`:'';
  if(r.v!=='invoice')cur=null;
  if(r.v!=='event')curEv=null;
+ if(r.v!=='cost')curCost=null;
+ if((r.v==='cost'||r.v==='pricing')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Costs and profit margins are visible to owners only.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
+ if(r.v==='cost'){const c=S.costings[r.id];if(!c){view.innerHTML=n+`<div class="card empty"><h3>Calculation not found</h3><a class="btn" href="#pricing">Back to pricing</a></div>`;return}
+  const same=curCost===c;curCost=c;const y=scrollY;view.innerHTML=n+costHTML(c);costRefresh();window.scrollTo(0,same?y:0);return}
  if(r.v==='event'){const ev=S.events[r.id];if(!ev){view.innerHTML=n+`<div class="card empty"><h3>Event not found</h3><p>It may have been deleted.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
   const same=curEv===ev;curEv=ev;const y=scrollY;view.innerHTML=n+eventHTML(ev);if(same)window.scrollTo(0,y);else window.scrollTo(0,0);return}
  if(r.v==='invoice'){const inv=S.invoices[r.id];if(!inv){view.innerHTML=n+`<div class="card empty"><h3>Invoice not found</h3><p>It may have been deleted.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
   cur=inv;view.innerHTML=n+editorHTML(inv);fitPreview();refresh();window.scrollTo(0,0);return}
  if((r.v==='business'||r.v==='team')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Business details, numbering and terms are managed by the owner.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
- view.innerHTML=n+({invoices:listHTML,events:plannerHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
+ view.innerHTML=n+({invoices:listHTML,events:plannerHTML,pricing:pricingHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
  if(r.v==='team'&&!render.inv){render.inv=1;loadInvites()}
  if(r.v==='prices'&&!admin)for(const e of view.querySelectorAll('[data-cat]'))e.disabled=true;
  if(r.v==='invoices')drawRows();
 }
 function soft(col){const r=route();
  if(r.v==='events'){render();return}
+ if(r.v==='pricing'&&['costings','catalog'].includes(col)){render();return}
+ if(r.v==='cost')return;
  if(r.v==='event'){if(['events','tasks','team'].includes(col)&&!view.contains(document.activeElement))render();return}
  if(r.v==='invoices')render();
  else if(r.v==='clients'&&col!=='catalog'&&!view.contains(document.activeElement))render();
@@ -472,6 +479,91 @@ view.addEventListener('click',e=>{const b=e.target.closest('button,tr[data-opene
  if(a==='template'&&curEv){for(const [title,off] of TEMPLATE)addTask(curEv.id,title,curEv.date?addDays(curEv.date,off):'');render();toast('Standard checklist added. Assign each task to someone.');return}
  if(a==='delevent'&&curEv){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to delete the event and its tasks';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete event'}},4000);return}
   const id=curEv.id;for(const t of tasksOf(id))remove('tasks',t.id);curEv=null;remove('events',id);toast('Event deleted');location.hash='events';return}
+});
+
+/* ---------- pricing calculator (owners) ---------- */
+let curCost=null;
+const num=v=>+v||0;
+const pct=n=>(isFinite(n)?(Math.round(n*10)/10).toLocaleString('en-US'):'0')+'%';
+function costCalc(c){
+ const mat=r2((c.materials||[]).reduce((a,x)=>a+num(x.qty)*num(x.unit),0));
+ const lab=r2((c.labor||[]).reduce((a,x)=>a+num(x.people||1)*num(x.hours)*num(x.rate),0));
+ const tr=r2(num(c.miles)*num(c.mileRate)+num(c.tolls));
+ const pw=r2((c.power||[]).reduce((a,x)=>a+num(x.amount),0));
+ const misc=r2((c.misc||[]).reduce((a,x)=>a+num(x.amount),0));
+ const cost=r2(mat+lab+tr+pw+misc);
+ let price=c.mode==='amt'?cost+num(c.markupAmt):c.mode==='price'?num(c.price):cost*(1+num(c.markupPct)/100);
+ if(c.round&&c.mode!=='price'&&price>0)price=Math.ceil(price/5)*5;
+ price=r2(price);const profit=r2(price-cost);
+ return {mat,lab,tr,pw,misc,cost,price,profit,margin:price?profit/price*100:0,markup:cost?profit/cost*100:0};
+}
+function pricingHTML(){
+ const list=Object.values(S.costings).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ return `<div class="head"><div class="sp"><h1>Pricing calculator</h1><p>Work out what an item really costs you, including labour, transport, electricity and extras, then set your price and see your profit. Only owners can see this page.</p></div><button class="btn pri" type="button" data-act="newcost">${PLUS}New calculation</button></div>
+ <div class="card" style="padding:0">${list.length?`<div class="scroll"><table class="list stack"><thead><tr><th>Item</th><th class="n">Your cost</th><th class="n">Price</th><th class="n">Profit</th><th class="n">Margin</th><th>Price list</th></tr></thead><tbody>${list.map(c=>{const k=costCalc(c);const cat=c.catalogId&&S.catalog[c.catalogId];
+ return `<tr data-opencost="${esc(c.id)}"><td><a href="#cost-${esc(c.id)}">${esc(c.name||'Untitled item')}</a><br><small style="color:var(--mute)">${esc(c.cat||'')}</small></td><td class="n">${money(k.cost)}</td><td class="n">${money(k.price)}</td><td class="n" style="color:${k.profit<0?'var(--red)':'var(--green)'}">${money(k.profit)}</td><td class="n">${pct(k.margin)}</td><td>${cat?(r2(+cat.price)===k.price?'<small style="color:var(--green)">Up to date</small>':`<small style="color:var(--gold)">Listed at ${money(+cat.price||0)}</small>`):'<small style="color:var(--mute)">Not added</small>'}</td></tr>`}).join('')}</tbody></table></div>`
+ :`<div class="empty"><h3>No calculations yet</h3><p>Start with something you make often, like a backdrop or balloon garland.</p><button class="btn pri" type="button" data-act="newcost">${PLUS}New calculation</button></div>`}</div>`;
+}
+const LINE={materials:[['name','Material','text'],['qty','Qty','number'],['unit','Cost each','number']],labor:[['name','Person or role','text'],['people','People','number'],['hours','Hours each','number'],['rate','Pay per hour','number']],power:[['name','What','text'],['amount','Cost','number']],misc:[['name','What','text'],['amount','Cost','number']]};
+function linesHTML(c,sec){const rows=c[sec]||[];const cols=LINE[sec];
+ const tot=x=>sec==='materials'?num(x.qty)*num(x.unit):sec==='labor'?num(x.people||1)*num(x.hours)*num(x.rate):num(x.amount);
+ return `<div class="clines c-${sec}">${rows.map((x,i)=>`<div class="cl">${cols.map(([k,l,t])=>`<label><span class="${i?'sr':''}">${l}</span><input type="${t}" ${t==='number'?'step="any" min="0" inputmode="decimal"':''} data-cs="${sec}" data-ci="${i}" data-k="${k}" value="${esc(x[k])}" ${k==='name'&&sec==='labor'?'list="cteam"':''} aria-label="${l}"></label>`).join('')}<b class="ct" data-ct="${sec}-${i}">${money(r2(tot(x)))}</b><button class="iconbtn" type="button" data-cdel="${sec}" data-ci="${i}" aria-label="Remove line">${X}</button></div>`).join('')}
+ <button class="btn sm" type="button" data-cadd="${sec}">${PLUS}Add ${sec==='materials'?'material':sec==='labor'?'person':'cost'}</button></div>`}
+function costHTML(c){
+ const sec=(t,key,inner,sub)=>`<section><div style="display:flex;align-items:baseline;gap:10px"><h3 style="margin:0;flex:1">${t}</h3><b data-sub="${key}">${money(0)}</b></div>${sub?`<p class="hint">${sub}</p>`:''}${inner}</section>`;
+ return `<div class="head"><div class="sp"><a href="#pricing" style="font-size:14px">← Pricing calculator</a><h1>${esc(c.name||'New calculation')}</h1></div></div>
+ <datalist id="cteam">${members().map(m=>`<option value="${esc(m.name||m.email)}${m.designation?' ('+esc(m.designation)+')':''}">`).join('')}</datalist>
+ <div class="evgrid"><div class="form">
+ <section><div class="g2"><label>Item<input data-cf="name" value="${esc(c.name)}" placeholder="e.g. Custom backdrop with signage"></label><label>Category<select data-cf="cat">${CATS.map(x=>`<option ${c.cat===x?'selected':''}>${x}</option>`).join('')}</select></label></div></section>
+ ${sec('Materials','mat',linesHTML(c,'materials'),'Everything you buy to make it: fabric, balloons, florals, frames, print.')}
+ ${sec('Labour','lab',linesHTML(c,'labor'),'Each person or role, how many hours they spend (making, setup and teardown), and what you pay them per hour.')}
+ ${sec('Transportation','tr',`<div class="g3"><label>Miles, round trip<input type="number" step="any" min="0" data-cf="miles" value="${esc(c.miles)}"></label><label>Cost per mile<input type="number" step="any" min="0" data-cf="mileRate" value="${esc(c.mileRate)}"></label><label>Tolls, parking, van rental<input type="number" step="any" min="0" data-cf="tolls" value="${esc(c.tolls)}"></label></div>`,'The IRS standard business mileage rate is a fair starting point for cost per mile. Use your own if you track fuel.')}
+ ${sec('Electricity and equipment','pw',linesHTML(c,'power'),'Power for lights, fog or steamers, generator fuel, wear on equipment.')}
+ ${sec('Other costs','misc',linesHTML(c,'misc'),'Anything else this item adds: design time, packaging, card fees, storage.')}
+ </div>
+ <div class="form csticky"><section><h3>Your price</h3>
+ <div class="chips" role="group" aria-label="How to price">${[['pct','Markup %'],['amt','Add an amount'],['price','Set the price']].map(([v,l])=>`<button class="chip" type="button" data-cmode="${v}" aria-pressed="${(c.mode||'pct')===v}">${l}</button>`).join('')}</div>
+ <label ${c.mode&&c.mode!=='pct'?'hidden':''} data-mode="pct">Markup on cost (%)<input type="number" step="any" min="0" data-cf="markupPct" value="${esc(c.markupPct)}"></label>
+ <label ${c.mode==='amt'?'':'hidden'} data-mode="amt">Amount to add ($)<input type="number" step="any" min="0" data-cf="markupAmt" value="${esc(c.markupAmt)}"></label>
+ <label ${c.mode==='price'?'':'hidden'} data-mode="price">Your price ($)<input type="number" step="any" min="0" data-cf="price" value="${esc(c.price)}"></label>
+ <label style="flex-direction:row;align-items:center;gap:8px" ${c.mode==='price'?'hidden':''} data-mode="round"><input type="checkbox" data-cf="round" ${c.round?'checked':''}> Round the price up to the next $5</label>
+ <div id="cres"></div>
+ <div class="actions"><button class="btn gold" type="button" data-act="tocatalog">${c.catalogId&&S.catalog[c.catalogId]?'Update price list':'Add to price list'}</button><button class="btn" type="button" data-act="dupcost">Duplicate</button><button class="btn warn" type="button" data-act="delcost">Delete</button></div></section></div></div>`;
+}
+function costRefresh(){const c=curCost;if(!c)return;const k=costCalc(c);const box=$('#cres');
+ for(const [key,v] of Object.entries({mat:k.mat,lab:k.lab,tr:k.tr,pw:k.pw,misc:k.misc})){const e=document.querySelector(`[data-sub="${key}"]`);if(e)e.textContent=money(v)}
+ for(const s of ['materials','labor','power','misc'])(c[s]||[]).forEach((x,i)=>{const e=document.querySelector(`[data-ct="${s}-${i}"]`);if(e)e.textContent=money(r2(s==='materials'?num(x.qty)*num(x.unit):s==='labor'?num(x.people||1)*num(x.hours)*num(x.rate):num(x.amount)))});
+ if(!box)return;
+ const parts=[['Materials',k.mat,'#0F3B2E'],['Labour',k.lab,'#B8934A'],['Transport',k.tr,'#6E8B7E'],['Electricity',k.pw,'#D8C29A'],['Other',k.misc,'#8A6A2E']].filter(p=>p[1]>0);
+ const at=m=>k.cost?r2(Math.ceil(k.cost/(1-m)*100)/100):0;
+ box.innerHTML=`<dl class="cres"><dt>Your total cost</dt><dd>${money(k.cost)}</dd><dt>You charge</dt><dd class="big">${money(k.price)}</dd><dt>Profit</dt><dd style="color:${k.profit<0?'var(--red)':'var(--green)'}">${money(k.profit)}</dd><dt>Profit margin <small>(profit ÷ price)</small></dt><dd>${pct(k.margin)}</dd><dt>Markup <small>(profit ÷ cost)</small></dt><dd>${pct(k.markup)}</dd></dl>
+ ${k.cost?`<div class="cbar" aria-hidden="true">${parts.map(p=>`<i style="flex:${p[1]};background:${p[2]}"></i>`).join('')}</div><div class="clegend">${parts.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${pct(p[1]/k.cost*100)}</span>`).join('')}</div>
+ <p class="hint" style="margin-top:10px">To keep a margin of 30% charge ${money(at(.3))}, 40% charge ${money(at(.4))}, 50% charge ${money(at(.5))}.</p>`:'<p class="hint">Add your costs on the left to see the numbers.</p>'}
+ ${k.profit<0?'<p class="notice" style="margin:8px 0 0">This price is below your cost. You would lose money on it.</p>':''}`;
+ const h=view.querySelector('h1');if(h)h.textContent=c.name||'New calculation';
+}
+function newCost(from){const id=uid();const c={id,name:'',cat:'Decor',materials:[{name:'',qty:1,unit:''}],labor:[{name:'',people:1,hours:'',rate:''}],miles:'',mileRate:0.7,tolls:'',power:[{name:'Electricity',amount:''}],misc:[],mode:'pct',markupPct:50,markupAmt:'',price:'',round:true,catalogId:'',createdAt:Date.now(),...(from?clone(from):{}),...(from?{id,name:(from.name||'')+' (copy)',catalogId:'',createdAt:Date.now()}:{})};
+ S.costings[id]=c;save('costings',id);location.hash='cost-'+id}
+function costTouch(){curCost.updatedAt=Date.now();save('costings',curCost.id);costRefresh()}
+function costLines(s){const box=view.querySelector('.c-'+s);if(box)box.outerHTML=linesHTML(curCost,s);costRefresh()}
+view.addEventListener('input',e=>{const el=e.target;if(!curCost)return;
+ if(el.dataset.cf){const k=el.dataset.cf;curCost[k]=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;costTouch();return}
+ if(el.dataset.cs){const r=curCost[el.dataset.cs][+el.dataset.ci];if(!r)return;r[el.dataset.k]=el.type==='number'?(el.value===''?'':+el.value):el.value;costTouch()}
+});
+view.addEventListener('click',e=>{const b=e.target.closest('button,tr[data-opencost]');if(!b)return;
+ if(b.matches('tr[data-opencost]')){if(!e.target.closest('a'))location.hash='cost-'+b.dataset.opencost;return}
+ const a=b.dataset.act;if(a==='newcost')return newCost();if(!curCost)return;
+ if(b.dataset.cadd){const s=b.dataset.cadd;curCost[s]=curCost[s]||[];const last=curCost[s][curCost[s].length-1];curCost[s].push(s==='materials'?{name:'',qty:1,unit:''}:s==='labor'?{name:'',people:1,hours:'',rate:last?.rate??''}:{name:'',amount:''});costLines(s);costTouch();const ins=view.querySelectorAll(`.c-${s} [data-k="name"]`);ins[ins.length-1]?.focus();return}
+ if(b.dataset.cdel){curCost[b.dataset.cdel].splice(+b.dataset.ci,1);costLines(b.dataset.cdel);costTouch();return}
+ if(b.dataset.cmode){curCost.mode=b.dataset.cmode;for(const c of view.querySelectorAll('[data-cmode]'))c.setAttribute('aria-pressed',c===b);for(const l of view.querySelectorAll('[data-mode]'))l.hidden=l.dataset.mode==='round'?curCost.mode==='price':l.dataset.mode!==curCost.mode;
+  if(curCost.mode==='price'&&curCost.price===''){curCost.price=costCalc({...curCost,mode:'pct'}).price;const p=view.querySelector('[data-cf="price"]');if(p)p.value=curCost.price}costTouch();return}
+ if(a==='tocatalog'){const k=costCalc(curCost);let it=curCost.catalogId&&S.catalog[curCost.catalogId];
+  if(!it){it=Object.values(S.catalog).find(x=>(x.name||'').trim().toLowerCase()===(curCost.name||'').trim().toLowerCase())}
+  if(!it){it={id:uid(),detail:'',taxable:true,createdAt:Date.now()}}
+  Object.assign(it,{name:curCost.name||'Untitled item',cat:curCost.cat||'Decor',price:k.price});S.catalog[it.id]=it;save('catalog',it.id);curCost.catalogId=it.id;costTouch();b.textContent='Update price list';toast(`${it.name} is on the price list at ${money(k.price)}`);return}
+ if(a==='dupcost')return newCost(curCost);
+ if(a==='delcost'){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete'}},4000);return}
+  const id=curCost.id;curCost=null;remove('costings',id);toast('Calculation deleted');location.hash='pricing';return}
 });
 
 /* ---------- import ---------- */
