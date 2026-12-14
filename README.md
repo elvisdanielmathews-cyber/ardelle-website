@@ -24,7 +24,7 @@ There is no build step. The folder is plain HTML, CSS and JavaScript, so any sta
 
 Each invoice records who created it and who last edited it.
 
-## One-time setup (about 20 minutes)
+## One-time setup (about 15 minutes)
 
 ### 1. Create the database (Supabase, free)
 1. Sign up at **supabase.com**. Signing in with GitHub is easiest. Then click **New project**, name it `ardelle`, choose a strong database password (keep it in your password manager) and pick the region closest to you, for example *Central US*.
@@ -34,21 +34,22 @@ Each invoice records who created it and who last edited it.
 5. Go to **Project Settings → API** (also called **Data API**). Copy the **Project URL** and the **anon public** key into `studio/config.js`.
    *Never use the `service_role` key anywhere.*
 
-### 2. Put the site online (Netlify, free)
-1. Sign up at **netlify.com**.
-2. Choose **Add new site → Deploy manually**, then drag this whole folder onto the page.
-3. Netlify gives you an address like `ardelle-events.netlify.app`. You can rename it under **Site configuration → Change site name**.
-4. Later, you can connect your own domain (for example `ardelle.com`) under **Domain management**. A domain costs about $12 a year.
+### 2. The site is already online (GitHub Pages, free)
+It's published from this repository's `main` branch at
+**https://elvisdanielmathews-cyber.github.io/ardelle-website/**. Every change pushed to `main` goes live within a minute or two.
+To use your own domain later (about $12 a year), go to the repository's **Settings → Pages → Custom domain**.
+
+To set the Supabase values, edit `studio/config.js` on GitHub using the pencil icon, then commit.
 
 ### 3. Connect sign-in to your site's address
 In Supabase, go to **Authentication → URL Configuration**:
-- **Site URL:** `https://YOUR-SITE.netlify.app/studio/`
-- **Redirect URLs:** add `https://YOUR-SITE.netlify.app/studio/`, and your own domain's `/studio/` address once you have one.
+- **Site URL:** `https://elvisdanielmathews-cyber.github.io/ardelle-website/studio/`
+- **Redirect URLs:** add `https://elvisdanielmathews-cyber.github.io/ardelle-website/studio/`, and your own domain's `/studio/` address once you have one.
 
 Optional: under **Authentication → Emails**, change the "Magic Link" email subject to something like *Your Ardelle Studio sign-in link*.
 
 ### 4. Sign in and bring over your data
-1. Open `https://YOUR-SITE.netlify.app`, click **Employee login**, type your email and click the link in your inbox.
+1. Open https://elvisdanielmathews-cyber.github.io/ardelle-website/, click **Employee login**, type your email and click the link in your inbox.
 2. Go to **Business details → Bring in existing data** and choose `ardelle-invoicing-export.json` (sent separately; it holds client names, so don't put it in the website folder). This copies invoices, clients and settings from the earlier Claude version.
 3. Fill in your phone number, email and payment handles.
 
@@ -60,4 +61,4 @@ To take someone's access away, click **Remove access**. It takes effect on their
 ## Good to know
 - **Free tier limits:** Supabase's free plan pauses a project after a week with no activity. Opening the Studio wakes it, or you can upgrade to Pro ($25 a month) to avoid pausing. Its built-in email sender is limited to a few sign-in emails an hour. That's fine for a small team, but for more, add a free sender such as Resend under **Authentication → SMTP**.
 - **Backups:** Supabase Pro includes daily backups. On the free plan, use **Database → Backups**, or export from the Table editor now and then.
-- **Updating the site:** drag the updated folder onto Netlify's **Deploys** page. Or connect a GitHub repository, and every change publishes automatically.
+- **Updating the site:** push to `main`. GitHub Pages republishes automatically.
