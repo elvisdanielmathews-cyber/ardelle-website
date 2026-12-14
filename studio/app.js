@@ -142,7 +142,7 @@ const evType=ev=>ev?(ev.type==='Other'?((ev.other||'').trim()||'Other'):(ev.type
 const pill=s=>`<span class="pill ${s.split(' ')[0]}">${s}</span>`;
 
 /* ---------- routing ---------- */
-function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};if(h.startsWith('cost-'))return {v:'cost',id:h.slice(5)};return {v:['clients','prices','business','team','events','pricing','finances'].includes(h)?h:'invoices'}}
+function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};if(h.startsWith('cost-'))return {v:'cost',id:h.slice(5)};return {v:['clients','prices','business','team','events','pricing','finances','calendar'].includes(h)?h:'invoices'}}
 function render(){
  if(mode==='loading')return;ready=true;
  const r=route();
@@ -159,13 +159,13 @@ function render(){
  if(r.v==='invoice'){const inv=S.invoices[r.id];if(!inv){view.innerHTML=n+`<div class="card empty"><h3>Invoice not found</h3><p>It may have been deleted.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
   cur=inv;view.innerHTML=n+editorHTML(inv);fitPreview();refresh();window.scrollTo(0,0);return}
  if((r.v==='business'||r.v==='team')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Business details, numbering and terms are managed by the owner.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
- view.innerHTML=n+({invoices:listHTML,events:plannerHTML,pricing:pricingHTML,finances:finHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
+ view.innerHTML=n+({invoices:listHTML,events:plannerHTML,calendar:calHTML,pricing:pricingHTML,finances:finHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
  if(r.v==='team'&&!render.inv){render.inv=1;loadInvites()}
  if(r.v==='prices'&&!admin)for(const e of view.querySelectorAll('[data-cat]'))e.disabled=true;
  if(r.v==='invoices')drawRows();
 }
 function soft(col){const r=route();
- if(r.v==='events'){render();return}
+ if(r.v==='events'||r.v==='calendar'){render();return}
  if(r.v==='pricing'&&['costings','catalog'].includes(col)){render();return}
  if(r.v==='finances'){if(!view.contains(document.activeElement))render();return}
  if(r.v==='cost')return;
@@ -619,6 +619,30 @@ view.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if(b.dataset.delx){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.innerHTML='Delete?';b.style.width='auto';b.style.padding='0 10px';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.innerHTML=X;b.style.width='';b.style.padding=''}},4000);return}
   remove('costings',b.dataset.delx);render();return}
 });
+
+/* ---------- calendar ---------- */
+let calMonth=today().slice(0,7);
+function calHTML(){
+ const [y,m]=calMonth.split('-').map(Number);const first=new Date(y,m-1,1),days=new Date(y,m,0).getDate(),lead=(first.getDay()+6)%7;
+ const items={};const add=(d,x)=>{if(d&&d.startsWith(calMonth))(items[d]=items[d]||[]).push(x)};
+ const linked=new Set();
+ for(const e of Object.values(S.events)){if(e.invoiceId)linked.add(e.invoiceId);if(e.status==='Cancelled')continue;const p=progress(e.id);add(e.date,{id:e.id,href:'#ev-'+e.id,label:evName(e),time:e.time,cls:(e.status||'Pending'),sub:p.n?`${p.d}/${p.n} tasks`:''})}
+ for(const i of Object.values(S.invoices)){if(i.void||linked.has(i.id))continue;add(i.event?.date,{href:'#inv-'+i.id,label:[i.client?.name,evType(i.event)].filter(Boolean).join(' · ')||i.number,cls:'Inv',sub:'Invoice only'})}
+ const t=today();let cells='';for(let k=0;k<lead;k++)cells+='<div class="cd out"></div>';
+ for(let d=1;d<=days;d++){const ds=calMonth+'-'+pad(d);const it=(items[ds]||[]).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  cells+=`<div class="cd${ds===t?' today':''}${ds<t?' past':''}"><div class="ch"><span class="dn">${d}</span><button type="button" class="cadd" data-calnew="${ds}" aria-label="Add event on ${fmt(ds)}">+</button></div>${it.map(x=>`<div class="cer"><a class="ce ${esc(x.cls)}" href="${x.href}">${x.time?`<small>${esc(fmtTime(x.time))}</small> `:''}${esc(x.label)}${x.sub?`<small class="cs">${esc(x.sub)}</small>`:''}</a>${x.id&&admin?`<button type="button" class="cdel" data-caldel="${esc(x.id)}" aria-label="Delete ${esc(x.label)}">×</button>`:''}</div>`).join('')}</div>`}
+ for(let k=(lead+days)%7;k&&k<7;k++)cells+='<div class="cd out"></div>';
+ return `<div class="head"><div class="sp"><h1>Calendar</h1><p>Fills in automatically from the Event planner and your invoices. Tap + on a day to add an event, tap an event to open its plan${admin?', or × to delete it':''}.</p></div><button class="btn pri" type="button" data-act="newevent">${PLUS}New event</button></div>
+ <div class="bar" style="align-items:center"><div class="actions"><button class="btn sm" type="button" data-cal="-1" aria-label="Previous month">‹</button><h2 style="margin:0;min-width:200px;text-align:center;font:600 26px 'Cormorant Garamond',serif">${first.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</h2><button class="btn sm" type="button" data-cal="1" aria-label="Next month">›</button><button class="btn sm ghost" type="button" data-cal="0">Today</button></div>
+ <div class="clegend" style="margin-left:auto"><span><i style="background:#0F3B2E"></i>Confirmed</span><span><i style="background:#B8934A"></i>Pending</span><span><i style="background:#2F6B45"></i>Completed</span><span><i style="background:var(--line)"></i>Invoice, not planned yet</span></div></div>
+ <div class="cal" role="grid"><div class="cw">Mon</div><div class="cw">Tue</div><div class="cw">Wed</div><div class="cw">Thu</div><div class="cw">Fri</div><div class="cw">Sat</div><div class="cw">Sun</div>${cells}</div>`;
+}
+function fmtTime(s){const [h,mi]=s.split(':').map(Number);return (h%12||12)+(mi?':'+pad(mi):'')+(h<12?'am':'pm')}
+view.addEventListener('click',e=>{const n=e.target.closest('[data-calnew]');if(n){newEvent({date:n.dataset.calnew});return}
+ const d=e.target.closest('[data-caldel]');if(d){if(d.dataset.armed!=='1'){d.dataset.armed='1';d.textContent='Delete?';d.classList.add('arm');setTimeout(()=>{if(d.isConnected){d.dataset.armed='';d.textContent='×';d.classList.remove('arm')}},4000);return}
+  const id=d.dataset.caldel,nm=evName(S.events[id]);for(const t of tasksOf(id))remove('tasks',t.id);remove('events',id);toast(nm+' deleted');render();return}
+ const b=e.target.closest('[data-cal]');if(!b)return;const v=+b.dataset.cal;
+ if(!v)calMonth=today().slice(0,7);else{const [y,m]=calMonth.split('-').map(Number);const d=new Date(y,m-1+v,1);calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1)}render()});
 
 /* ---------- import ---------- */
 async function importData(file){
