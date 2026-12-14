@@ -37,6 +37,7 @@ const SAMPLE=[
 ['Day-of coordination','Service','Up to 6 hours on site',400,false],
 ['Travel fee, per mile','Fee','Beyond 25 miles from the studio',1.25,false]];
 
+let crew=[],crewDirty=false,crewT=0;
 const S={settings:{...DEF},invoices:{},clients:{},catalog:{},events:{},tasks:{},costings:{}};
 let sb=null,mode='loading',cur=null,filter='all',q='',ready=false,me='',myRole='staff',admin=false,team={};
 const nm=id=>id===me?'you':(team[id]?.name||team[id]?.email||'a teammate');
@@ -55,7 +56,7 @@ function remove(col,id){delete S[col][id];const k=col+'/'+id;clearTimeout(timers
  chains[k]=(chains[k]||Promise.resolve()).then(async()=>{const {error}=await sb.from(col).delete().eq('id',id);if(error)throw error}).catch(()=>toast('Could not delete. Try again.'))}
 
 function applyRow(col,row){
- if(col==='settings'){if(row.id==='main'&&!dirty.has('settings/main'))S.settings={...DEF,...row.data};return}
+ if(col==='settings'){if(row.id==='crew'&&!crewDirty){crew=(row.data?.list||[]);return}if(row.id==='main'&&!dirty.has('settings/main'))S.settings={...DEF,...row.data};return}
  if(dirty.has(col+'/'+row.id))return;
  if(cur&&col==='invoices'&&row.id===cur.id)return;
  if(curEv&&col==='events'&&row.id===curEv.id&&view.contains(document.activeElement))return;
@@ -364,6 +365,9 @@ function teamHTML(){
  <div class="form" style="max-width:900px">
  <section><h3>Invite someone</h3><form id="invform" class="g3" style="align-items:end"><label>Email<input type="email" id="ivem" required placeholder="name@example.com"></label><label>Name<input type="text" id="ivnm" placeholder="Their name"></label><label>Access<select id="ivrole"><option value="staff">Team</option><option value="owner">Owner</option></select></label><button class="btn pri" type="submit">${PLUS}Send invite</button></form>
  <p style="margin:0;font-size:13px;color:var(--mute)">Then send them this site's address. They type their email on the sign-in page and get a link.</p></section>
+ <section><h3>Crew without a login</h3><p style="margin:0;font-size:13px;color:var(--mute)">Add helpers by name so you can assign them tasks. They don't get a login or see the portal.</p>
+ <div id="crewlist">${crew.map((c,i)=>`<div class="g3" style="align-items:end;grid-template-columns:1.2fr 1.2fr 1fr 44px"><label><span class="${i?'sr':''}">Name</span><input data-crew="${i}" data-k="name" value="${esc(c.name)}" placeholder="Their name" aria-label="Name"></label><label><span class="${i?'sr':''}">Designation</span><input data-crew="${i}" data-k="designation" value="${esc(c.designation)}" placeholder="e.g. Setup crew" aria-label="Designation"></label><label><span class="${i?'sr':''}">Phone (optional)</span><input type="tel" data-crew="${i}" data-k="phone" value="${esc(c.phone)}" aria-label="Phone"></label><button class="iconbtn" type="button" data-delcrew="${i}" aria-label="Remove ${esc(c.name||'crew member')}">${X}</button></div>`).join('')}</div>
+ <div><button class="btn" type="button" data-act="addcrew">${PLUS}Add crew member</button></div></section>
  <section><h3>Waiting to sign in</h3><div id="invlist">${invites.length?invites.map(i=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(i.name||'')} <span style="color:var(--mute)">${esc(i.email)}</span></span><span class="pill Draft">${i.role==='owner'?'Owner':'Team'}</span><button class="btn sm ghost" type="button" data-uninvite="${esc(i.email)}">Cancel</button></div>`).join(''):'<p style="margin:0;color:var(--mute);font-size:14px">No pending invites.</p>'}</div></section>
  <section><h3>Members</h3><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Designation</th><th>Email</th><th>Access</th><th>Status</th></tr></thead><tbody>${ms.map(m=>{const self=m.user_id===me;return `<tr><td><input data-tm="${esc(m.user_id)}" data-k="name" value="${esc(m.name)}" aria-label="Name"></td><td><input data-tm="${esc(m.user_id)}" data-k="designation" value="${esc(m.designation)}" placeholder="e.g. Lead decorator" aria-label="Designation"></td><td>${esc(m.email)}${self?' <small style="color:var(--mute)">(you)</small>':''}</td>
  <td><select data-tm="${esc(m.user_id)}" data-k="role" aria-label="Access" ${self?'disabled':''}><option value="staff" ${m.role==='staff'?'selected':''}>Team</option><option value="owner" ${m.role==='owner'?'selected':''}>Owner</option></select></td>
@@ -382,9 +386,10 @@ const EV_STATUS=['Pending','Confirmed','Completed','Cancelled'];
 const TK_STATUS=['To do','In progress','Done'];
 const TEMPLATE=[['Confirm design, colours and final headcount',-21],['Order balloons, florals and custom signage',-14],['Collect remaining balance',-14],['Confirm venue access and setup time',-7],['Prepare rentals and pack decor',-2],['Load van and travel to venue',0],['Setup and styling on site',0],['Photos of finished setup',0],['Teardown and return rentals',1]];
 let evFilter='upcoming',curEv=null;
-const members=()=>Object.values(team).filter(m=>m.active).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));
+const members=()=>[...Object.values(team).filter(m=>m.active),...crew.filter(c=>(c.name||'').trim()).map(c=>({user_id:'crew:'+c.id,name:c.name,designation:c.designation,email:''}))].sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));
 const mlabel=m=>esc(m.name||m.email)+(m.designation?` · ${esc(m.designation)}`:'');
-const who2=id=>id?(id===me?'You':esc(team[id]?.name||team[id]?.email||'Former teammate')):'Unassigned';
+const who2=id=>{if(!id)return 'Unassigned';if(id===me)return 'You';if(String(id).startsWith('crew:')){const c=crew.find(x=>'crew:'+x.id===id);return esc(c?.name||'Former crew member')}return esc(team[id]?.name||team[id]?.email||'Former teammate')};
+function saveCrew(){crewDirty=true;state('Saving…');clearTimeout(crewT);crewT=setTimeout(async()=>{const {error}=await sb.from('settings').upsert({id:'crew',data:{list:clone(crew)}});crewDirty=false;if(error){state('Not saved');toast('Could not save crew: '+error.message)}else state('All saved')},450)}
 const tasksOf=id=>Object.values(S.tasks).filter(t=>t.eventId===id).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||(a.createdAt||0)-(b.createdAt||0));
 const tkLate=t=>t.status!=='Done'&&t.due&&t.due<today();
 const evName=e=>e?(e.title||[e.client,evType(e)].filter(Boolean).join(' · ')||'Untitled event'):'Event';
@@ -643,6 +648,12 @@ view.addEventListener('click',e=>{const n=e.target.closest('[data-calnew]');if(n
   const id=d.dataset.caldel,nm=evName(S.events[id]);for(const t of tasksOf(id))remove('tasks',t.id);remove('events',id);toast(nm+' deleted');render();return}
  const b=e.target.closest('[data-cal]');if(!b)return;const v=+b.dataset.cal;
  if(!v)calMonth=today().slice(0,7);else{const [y,m]=calMonth.split('-').map(Number);const d=new Date(y,m-1+v,1);calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1)}render()});
+
+view.addEventListener('input',e=>{const el=e.target;if(el.dataset.crew===undefined)return;const c=crew[+el.dataset.crew];if(c){c[el.dataset.k]=el.value;saveCrew()}});
+view.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.act==='addcrew'){crew.push({id:uid(),name:'',designation:'',phone:''});saveCrew();render();const ins=document.querySelectorAll('[data-crew][data-k="name"]');ins[ins.length-1]?.focus();return}
+ if(b.dataset.delcrew!==undefined){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.innerHTML='Remove?';b.style.width='auto';b.style.padding='0 10px';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.innerHTML=X;b.style.width='';b.style.padding=''}},4000);return}
+  crew.splice(+b.dataset.delcrew,1);saveCrew();render()}});
 
 /* ---------- import ---------- */
 async function importData(file){
