@@ -167,6 +167,9 @@ dialog textarea{min-height:300px;font-size:14px}
 .csticky{position:sticky;top:16px}@media(max-width:900px){.csticky{position:static}}
 dl.cres{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:8px 0 12px;font-variant-numeric:tabular-nums}dl.cres dt{color:var(--mute);font-size:14px}dl.cres dd{margin:0;text-align:right;font-weight:600}dl.cres dd.big{font:600 30px/1 'Cormorant Garamond',serif;color:var(--gold)}
 .cbar{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px}.clegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--mute)}.clegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.fbar{display:flex;flex-direction:column;gap:3px;min-width:80px}.fbar i{display:block;height:7px;border-radius:4px;min-width:0}table.fin td{padding-block:7px}table.fin tr.tot td{font-weight:600;border-top:1px solid var(--line)}
+.frow{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;gap:12px;align-items:center;padding:6px 0;font-size:14px}.frow b{font-variant-numeric:tabular-nums}.frow .fbar i{height:10px}
+table.exp input,table.exp select{min-height:40px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -180,6 +183,7 @@ dl.cres{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:8px 0 12
 <a href="#clients" data-nav="clients">Clients</a>
 <a href="#prices" data-nav="prices">Price list</a>
 <a href="#pricing" data-nav="pricing" data-owner hidden>Pricing</a>
+<a href="#finances" data-nav="finances" data-owner hidden>Finances</a>
 <a href="#business" data-nav="business" data-owner hidden>Business details</a>
 <a href="#team" data-nav="team" data-owner hidden>Team</a>
 </nav>
@@ -190,7 +194,7 @@ dl.cres{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:8px 0 12
 <dialog id="dlg"><h3 id="dlgt">Email text</h3><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Copy this into your email or text message, and attach the PDF.</p><textarea id="dlgx" aria-label="Email text"></textarea><div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="dlgc" type="button">Close</button><button class="btn pri" id="dlgcopy" type="button">Copy text</button></div></dialog>
 
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=1797258976"></script>
-<script src="app.js?v=1797258976"></script>
+<script src="config.js?v=1797259354"></script>
+<script src="app.js?v=1797259354"></script>
 </body>
 </html>

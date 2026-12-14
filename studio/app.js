@@ -142,7 +142,7 @@ const evType=ev=>ev?(ev.type==='Other'?((ev.other||'').trim()||'Other'):(ev.type
 const pill=s=>`<span class="pill ${s.split(' ')[0]}">${s}</span>`;
 
 /* ---------- routing ---------- */
-function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};if(h.startsWith('cost-'))return {v:'cost',id:h.slice(5)};return {v:['clients','prices','business','team','events','pricing'].includes(h)?h:'invoices'}}
+function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};if(h.startsWith('cost-'))return {v:'cost',id:h.slice(5)};return {v:['clients','prices','business','team','events','pricing','finances'].includes(h)?h:'invoices'}}
 function render(){
  if(mode==='loading')return;ready=true;
  const r=route();
@@ -151,7 +151,7 @@ function render(){
  if(r.v!=='invoice')cur=null;
  if(r.v!=='event')curEv=null;
  if(r.v!=='cost')curCost=null;
- if((r.v==='cost'||r.v==='pricing')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Costs and profit margins are visible to owners only.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
+ if((r.v==='cost'||r.v==='pricing'||r.v==='finances')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Costs, finances and profit margins are visible to owners only.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
  if(r.v==='cost'){const c=S.costings[r.id];if(!c){view.innerHTML=n+`<div class="card empty"><h3>Calculation not found</h3><a class="btn" href="#pricing">Back to pricing</a></div>`;return}
   const same=curCost===c;curCost=c;const y=scrollY;view.innerHTML=n+costHTML(c);costRefresh();window.scrollTo(0,same?y:0);return}
  if(r.v==='event'){const ev=S.events[r.id];if(!ev){view.innerHTML=n+`<div class="card empty"><h3>Event not found</h3><p>It may have been deleted.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
@@ -159,7 +159,7 @@ function render(){
  if(r.v==='invoice'){const inv=S.invoices[r.id];if(!inv){view.innerHTML=n+`<div class="card empty"><h3>Invoice not found</h3><p>It may have been deleted.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
   cur=inv;view.innerHTML=n+editorHTML(inv);fitPreview();refresh();window.scrollTo(0,0);return}
  if((r.v==='business'||r.v==='team')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Business details, numbering and terms are managed by the owner.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
- view.innerHTML=n+({invoices:listHTML,events:plannerHTML,pricing:pricingHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
+ view.innerHTML=n+({invoices:listHTML,events:plannerHTML,pricing:pricingHTML,finances:finHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
  if(r.v==='team'&&!render.inv){render.inv=1;loadInvites()}
  if(r.v==='prices'&&!admin)for(const e of view.querySelectorAll('[data-cat]'))e.disabled=true;
  if(r.v==='invoices')drawRows();
@@ -167,6 +167,7 @@ function render(){
 function soft(col){const r=route();
  if(r.v==='events'){render();return}
  if(r.v==='pricing'&&['costings','catalog'].includes(col)){render();return}
+ if(r.v==='finances'){if(!view.contains(document.activeElement))render();return}
  if(r.v==='cost')return;
  if(r.v==='event'){if(['events','tasks','team'].includes(col)&&!view.contains(document.activeElement))render();return}
  if(r.v==='invoices')render();
@@ -498,7 +499,7 @@ function costCalc(c){
  return {mat,lab,tr,pw,misc,cost,price,profit,margin:price?profit/price*100:0,markup:cost?profit/cost*100:0};
 }
 function pricingHTML(){
- const list=Object.values(S.costings).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ const list=Object.values(S.costings).filter(c=>c.kind!=='expense').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  return `<div class="head"><div class="sp"><h1>Pricing calculator</h1><p>Work out what an item really costs you, including labour, transport, electricity and extras, then set your price and see your profit. Only owners can see this page.</p></div><button class="btn pri" type="button" data-act="newcost">${PLUS}New calculation</button></div>
  <div class="card" style="padding:0">${list.length?`<div class="scroll"><table class="list stack"><thead><tr><th>Item</th><th class="n">Your cost</th><th class="n">Price</th><th class="n">Profit</th><th class="n">Margin</th><th>Price list</th></tr></thead><tbody>${list.map(c=>{const k=costCalc(c);const cat=c.catalogId&&S.catalog[c.catalogId];
  return `<tr data-opencost="${esc(c.id)}"><td><a href="#cost-${esc(c.id)}">${esc(c.name||'Untitled item')}</a><br><small style="color:var(--mute)">${esc(c.cat||'')}</small></td><td class="n">${money(k.cost)}</td><td class="n">${money(k.price)}</td><td class="n" style="color:${k.profit<0?'var(--red)':'var(--green)'}">${money(k.profit)}</td><td class="n">${pct(k.margin)}</td><td>${cat?(r2(+cat.price)===k.price?'<small style="color:var(--green)">Up to date</small>':`<small style="color:var(--gold)">Listed at ${money(+cat.price||0)}</small>`):'<small style="color:var(--mute)">Not added</small>'}</td></tr>`}).join('')}</tbody></table></div>`
@@ -564,6 +565,59 @@ view.addEventListener('click',e=>{const b=e.target.closest('button,tr[data-openc
  if(a==='dupcost')return newCost(curCost);
  if(a==='delcost'){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete'}},4000);return}
   const id=curCost.id;curCost=null;remove('costings',id);toast('Calculation deleted');location.hash='pricing';return}
+});
+
+/* ---------- finances (owners) ---------- */
+const EXP_CATS=['Materials and decor','Rentals','Staff pay','Transportation','Electricity and utilities','Marketing','Software and subscriptions','Rent and storage','Equipment','Fees and taxes','Other'];
+let finYear=String(new Date().getFullYear()),expQ='';
+const expenses=()=>Object.values(S.costings).filter(x=>x.kind==='expense');
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function jobs(){
+ const out=[],linked=new Set();
+ for(const e of Object.values(S.events)){if(e.status==='Cancelled')continue;const inv=e.invoiceId&&S.invoices[e.invoiceId];if(inv)linked.add(inv.id);out.push({key:'ev:'+e.id,name:evName(e),date:e.date||'',inv:inv&&!inv.void?inv:null})}
+ for(const i of Object.values(S.invoices)){if(i.void||linked.has(i.id))continue;out.push({key:'inv:'+i.id,name:[i.number,i.client?.name,evType(i.event)].filter(Boolean).join(' · '),date:i.event?.date||i.issueDate||'',inv:i})}
+ return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+}
+function finHTML(){
+ const y=finYear,inY=d=>(d||'').startsWith(y);
+ const pays=Object.values(S.invoices).filter(i=>!i.void).flatMap(i=>(i.payments||[]).map(p=>({...p,inv:i})));
+ const inc=pays.filter(p=>inY(p.date)),ex=expenses().filter(x=>inY(x.date));
+ const income=r2(inc.reduce((a,p)=>a+num(p.amount),0)),spent=r2(ex.reduce((a,x)=>a+num(x.amount),0)),net=r2(income-spent);
+ const billed=r2(Object.values(S.invoices).filter(i=>!i.void&&inY(i.event?.date||i.issueDate)).reduce((a,i)=>a+calc(i).total,0));
+ const owed=r2(Object.values(S.invoices).filter(i=>!i.void&&i.sent).reduce((a,i)=>a+Math.max(0,calc(i).balance),0));
+ const years=[...new Set([String(new Date().getFullYear()),...pays.map(p=>(p.date||'').slice(0,4)),...expenses().map(x=>(x.date||'').slice(0,4))].filter(v=>/^\d{4}$/.test(v)))].sort().reverse();
+ const m=MONTHS.map((l,i)=>{const k=y+'-'+pad(i+1);const a=r2(inc.filter(p=>p.date.startsWith(k)).reduce((s,p)=>s+num(p.amount),0)),b=r2(ex.filter(x=>x.date.startsWith(k)).reduce((s,x)=>s+num(x.amount),0));return {l,a,b,n:r2(a-b)}});
+ const top=Math.max(1,...m.map(x=>Math.max(x.a,x.b)));
+ const cats=EXP_CATS.map(c=>[c,r2(ex.filter(x=>(x.cat||'Other')===c).reduce((a,x)=>a+num(x.amount),0))]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
+ const js=jobs();const jrows=js.filter(j=>inY(j.date)||inc.some(p=>j.inv&&p.inv.id===j.inv.id)).map(j=>{const got=j.inv?r2((j.inv.payments||[]).reduce((a,p)=>a+num(p.amount),0)):0,tot=j.inv?calc(j.inv).total:0;
+  const cost=r2(expenses().filter(x=>x.job===j.key||(j.inv&&x.job==='inv:'+j.inv.id)).reduce((a,x)=>a+num(x.amount),0));return {...j,got,tot,cost,profit:r2(got-cost)}});
+ const direct=r2(ex.filter(x=>x.job).reduce((a,x)=>a+num(x.amount),0)),overhead=r2(spent-direct);
+ const sign=v=>`<span style="color:${v<0?'var(--red)':'var(--green)'}">${v<0?'−':''}${money(Math.abs(v))}</span>`;
+ const exList=ex.filter(x=>!expQ||[x.desc,x.cat,x.vendor].join(' ').toLowerCase().includes(expQ.toLowerCase())).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+ return `<div class="head"><div class="sp"><h1>Finances</h1><p>Money in from invoice payments, money out from the expenses you record, and what each event earned. Only owners can see this page.</p></div><label style="flex-direction:row;align-items:center;gap:8px">Year<select id="finyear">${years.map(v=>`<option ${v===y?'selected':''}>${v}</option>`).join('')}</select></label></div>
+ <div class="kpis">
+ <div class="kpi"><small>Income received in ${y}</small><b class="gold">${money(income)}</b><span>${inc.length} payment${inc.length===1?'':'s'} recorded</span></div>
+ <div class="kpi"><small>Expenses in ${y}</small><b>${money(spent)}</b><span>${ex.length} expense${ex.length===1?'':'s'}</span></div>
+ <div class="kpi"><small>${net<0?'Loss':'Profit'} in ${y}</small><b class="${net<0?'red':''}" style="${net>=0?'color:var(--green)':''}">${net<0?'−':''}${money(Math.abs(net))}</b><span>${income?'Margin '+pct(net/income*100):'No income yet'}</span></div>
+ <div class="kpi"><small>Still owed to you</small><b>${money(owed)}</b><span>Booked for ${y}: ${money(billed)}</span></div></div>
+ <div class="evgrid" style="margin-bottom:22px"><section class="card"><h3 style="margin:0 0 4px">Month by month</h3><div class="clegend" style="margin:0 0 10px"><span><i style="background:#0F3B2E"></i>Income</span><span><i style="background:#B8934A"></i>Expenses</span></div>
+ <div class="scroll"><table class="fin"><thead><tr><th>Month</th><th style="width:40%"><span class="sr">Chart</span></th><th class="n">Income</th><th class="n">Expenses</th><th class="n">Profit</th></tr></thead><tbody>${m.map(x=>`<tr><td>${x.l}</td><td><div class="fbar"><i style="width:${x.a/top*100}%;background:#0F3B2E"></i><i style="width:${x.b/top*100}%;background:#B8934A"></i></div></td><td class="n">${x.a?money(x.a):'–'}</td><td class="n">${x.b?money(x.b):'–'}</td><td class="n">${x.a||x.b?sign(x.n):'–'}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td class="n">${money(income)}</td><td class="n">${money(spent)}</td><td class="n">${sign(net)}</td></tr></tbody></table></div></section>
+ <section class="card"><h3 style="margin:0 0 10px">Where the money went</h3>${cats.length?cats.map(([c,v])=>`<div class="frow"><span>${esc(c)}</span><div class="fbar"><i style="width:${v/cats[0][1]*100}%;background:#B8934A"></i></div><b>${money(v)}</b></div>`).join('')+`<p class="hint" style="margin-top:12px">Tied to an event ${money(direct)} · General overhead ${money(overhead)}</p>`:'<p class="hint">No expenses recorded for this year yet.</p>'}</section></div>
+ <section class="card" style="padding:0;margin-bottom:22px"><div style="padding:18px 20px 6px"><h3 style="margin:0">Profit by event</h3><p class="hint">Money received on the event's invoice, minus expenses you tagged to that event. General overhead isn't split across events.</p></div>
+ ${jrows.length?`<div class="scroll"><table class="list stack"><thead><tr><th>Event</th><th>Date</th><th class="n">Invoice total</th><th class="n">Received</th><th class="n">Event costs</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead><tbody>${jrows.map(j=>`<tr><td>${j.key.startsWith('ev:')?`<a href="#ev-${esc(j.key.slice(3))}">${esc(j.name)}</a>`:`<a href="#inv-${esc(j.key.slice(4))}">${esc(j.name)}</a>`}</td><td>${short(j.date)}</td><td class="n">${j.inv?money(j.tot):'<small style="color:var(--mute)">No invoice</small>'}</td><td class="n">${money(j.got)}</td><td class="n">${money(j.cost)}</td><td class="n">${sign(j.profit)}</td><td class="n">${j.got?pct(j.profit/j.got*100):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No events or invoices for this year yet.</p>'}</section>
+ <section class="card" style="padding:0"><div style="padding:18px 20px 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">Expenses</h3><input type="search" id="expq" placeholder="Search expenses" value="${esc(expQ)}" aria-label="Search expenses" style="max-width:240px"><button class="btn pri" type="button" data-act="newexp">${PLUS}Add expense</button></div>
+ ${exList.length?`<div class="scroll"><table class="stack exp"><thead><tr><th style="width:150px">Date</th><th>What</th><th style="width:190px">Category</th><th style="width:220px">Event</th><th style="width:130px">Amount</th><th></th></tr></thead><tbody>${exList.map(x=>`<tr><td><input type="date" data-x="${esc(x.id)}" data-k="date" value="${esc(x.date)}" aria-label="Date"></td><td><input data-x="${esc(x.id)}" data-k="desc" value="${esc(x.desc)}" placeholder="e.g. Balloons from wholesaler" aria-label="What"></td><td><select data-x="${esc(x.id)}" data-k="cat" aria-label="Category">${EXP_CATS.map(c=>`<option ${(x.cat||'Other')===c?'selected':''}>${c}</option>`).join('')}</select></td><td><select data-x="${esc(x.id)}" data-k="job" aria-label="Event"><option value="">General overhead</option>${js.map(j=>`<option value="${esc(j.key)}" ${x.job===j.key?'selected':''}>${esc(j.name)}${j.date?' · '+short(j.date):''}</option>`).join('')}</select></td><td><input type="number" step="0.01" min="0" inputmode="decimal" data-x="${esc(x.id)}" data-k="amount" value="${esc(x.amount)}" aria-label="Amount"></td><td><button class="iconbtn" type="button" data-delx="${esc(x.id)}" aria-label="Delete expense">${X}</button></td></tr>`).join('')}</tbody></table></div>`:`<p class="empty">${ex.length?'No expenses match.':'No expenses recorded for '+y+'. Add what you spend on materials, staff, gas, rent and so on.'}</p>`}</section>`;
+}
+view.addEventListener('input',e=>{const el=e.target;
+ if(el.id==='expq'){expQ=el.value;const p=el.selectionStart;render();const n=$('#expq');if(n){n.focus();n.setSelectionRange(p,p)}return}
+ if(el.id==='finyear'){finYear=el.value;render();return}
+ if(el.dataset.x){const x=S.costings[el.dataset.x];if(!x)return;x[el.dataset.k]=el.dataset.k==='amount'?(el.value===''?'':+el.value):el.value;save('costings',x.id);if(el.tagName==='SELECT'||el.dataset.k==='date')setTimeout(()=>{if(!view.contains(document.activeElement)||document.activeElement.tagName==='SELECT')render()},0)}
+});
+view.addEventListener('change',e=>{if(e.target.dataset?.x&&e.target.dataset.k==='amount')render()});
+view.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.act==='newexp'){const id=uid();const d=finYear===today().slice(0,4)?today():finYear+'-12-31';S.costings[id]={id,kind:'expense',date:d,desc:'',cat:'Materials and decor',job:'',amount:'',createdAt:Date.now()};save('costings',id);expQ='';render();document.querySelector(`[data-x="${id}"][data-k="desc"]`)?.focus();return}
+ if(b.dataset.delx){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.innerHTML='Delete?';b.style.width='auto';b.style.padding='0 10px';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.innerHTML=X;b.style.width='';b.style.padding=''}},4000);return}
+  remove('costings',b.dataset.delx);render();return}
 });
 
 /* ---------- import ---------- */
