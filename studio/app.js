@@ -37,11 +37,12 @@ const SAMPLE=[
 ['Day-of coordination','Service','Up to 6 hours on site',400,false],
 ['Travel fee, per mile','Fee','Beyond 25 miles from the studio',1.25,false]];
 
-const S={settings:{...DEF},invoices:{},clients:{},catalog:{}};
+const S={settings:{...DEF},invoices:{},clients:{},catalog:{},events:{},tasks:{}};
 let sb=null,mode='loading',cur=null,filter='all',q='',ready=false,me='',myRole='staff',admin=false,team={};
 const nm=id=>id===me?'you':(team[id]?.name||team[id]?.email||'a teammate');
 async function who(){}
-const TABLES=['invoices','clients','catalog'];
+const TABLES=['invoices','clients','catalog','events','tasks'];
+const OPTIONAL=['events','tasks'];
 
 /* ---------- storage (Supabase) ---------- */
 const timers={},chains={},dirty=new Set();
@@ -57,12 +58,13 @@ function applyRow(col,row){
  if(col==='settings'){if(row.id==='main'&&!dirty.has('settings/main'))S.settings={...DEF,...row.data};return}
  if(dirty.has(col+'/'+row.id))return;
  if(cur&&col==='invoices'&&row.id===cur.id)return;
+ if(curEv&&col==='events'&&row.id===curEv.id&&view.contains(document.activeElement))return;
  S[col][row.id]={...row.data,id:row.id,createdBy:row.created_by??row.data.createdBy,updatedBy:row.updated_by??row.data.updatedBy};
 }
 async function loadAll(){
  const res=await Promise.all([...TABLES,'settings'].map(t=>sb.from(t).select('*')));
- const bad=res.find(r=>r.error);if(bad)throw bad.error;
- [...TABLES,'settings'].forEach((t,i)=>{if(t!=='settings')S[t]={};for(const row of res[i].data)applyRow(t,row)});
+ const all=[...TABLES,'settings'];const bad=res.find((r,i)=>r.error&&!OPTIONAL.includes(all[i]));if(bad)throw bad.error;
+ all.forEach((t,i)=>{if(t!=='settings')S[t]={};for(const row of res[i].data||[])applyRow(t,row)});
  const tm=await sb.from('team_members').select('*');team={};for(const m of tm.data||[])team[m.user_id]=m;
 }
 function live(){
@@ -70,14 +72,14 @@ function live(){
  for(const t of [...TABLES,'settings'])ch.on('postgres_changes',{event:'*',schema:'public',table:t},p=>{
   if(p.eventType==='DELETE'){const id=p.old?.id;if(id&&!(cur&&cur.id===id)){delete S[t][id]}}else applyRow(t,p.new);
   if(ready)soft(t)});
- ch.on('postgres_changes',{event:'*',schema:'public',table:'team_members'},p=>{if(p.new?.user_id)team[p.new.user_id]=p.new;if(ready&&route().v==='team')render()});
+ ch.on('postgres_changes',{event:'*',schema:'public',table:'team_members'},p=>{if(p.new?.user_id)team[p.new.user_id]=p.new;if(ready&&['team','events','event'].includes(route().v)&&!view.contains(document.activeElement))render()});
  ch.subscribe();
 }
 
 /* ---------- sign-in ---------- */
 function signInHTML(msg=''){
  return `<div style="max-width:440px;margin:8vh auto 0" class="card"><div style="text-align:center;margin-bottom:18px"><img src="logo.png" alt="Ardelle" style="width:240px;max-width:100%"></div>
- <h2 style="text-align:center">Studio sign-in</h2><p style="text-align:center;color:var(--mute);margin:8px 0 18px">For the Ardelle team. Enter your work email and we'll send you a sign-in link.</p>
+ <h2 style="text-align:center">Portal sign-in</h2><p style="text-align:center;color:var(--mute);margin:8px 0 18px">For the Ardelle team. Enter your work email and we'll send you a sign-in link.</p>
  <form id="signin" class="form" style="gap:12px"><label>Email<input type="email" id="em" required autocomplete="email" placeholder="you@example.com"></label>
  <button class="btn pri" type="submit">Email me a sign-in link</button></form><p id="simsg" role="status" style="margin:14px 0 0;font-size:14px;color:var(--mute)">${esc(msg)}</p><p style="text-align:center;margin:18px 0 0;font-size:14px"><a href="../">← Back to the Ardelle website</a></p></div>`;
 }
@@ -139,22 +141,27 @@ const evType=ev=>ev?(ev.type==='Other'?((ev.other||'').trim()||'Other'):(ev.type
 const pill=s=>`<span class="pill ${s.split(' ')[0]}">${s}</span>`;
 
 /* ---------- routing ---------- */
-function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};return {v:['clients','prices','business','team'].includes(h)?h:'invoices'}}
+function route(){const h=location.hash.slice(1);if(h.startsWith('inv-'))return {v:'invoice',id:h.slice(4)};if(h.startsWith('ev-'))return {v:'event',id:h.slice(3)};return {v:['clients','prices','business','team','events'].includes(h)?h:'invoices'}}
 function render(){
  if(mode==='loading')return;ready=true;
  const r=route();
- for(const a of document.querySelectorAll('[data-nav]')){if(a.dataset.nav===(r.v==='invoice'?'invoices':r.v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
- if(r.v!=='invoice')cur=null;
+ for(const a of document.querySelectorAll('[data-nav]')){if(a.dataset.nav===(r.v==='invoice'?'invoices':r.v==='event'?'events':r.v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
  const n=notice?`<div class="notice">${esc(notice)}</div>`:'';
+ if(r.v!=='invoice')cur=null;
+ if(r.v!=='event')curEv=null;
+ if(r.v==='event'){const ev=S.events[r.id];if(!ev){view.innerHTML=n+`<div class="card empty"><h3>Event not found</h3><p>It may have been deleted.</p><a class="btn" href="#events">Back to the planner</a></div>`;return}
+  const same=curEv===ev;curEv=ev;const y=scrollY;view.innerHTML=n+eventHTML(ev);if(same)window.scrollTo(0,y);else window.scrollTo(0,0);return}
  if(r.v==='invoice'){const inv=S.invoices[r.id];if(!inv){view.innerHTML=n+`<div class="card empty"><h3>Invoice not found</h3><p>It may have been deleted.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
   cur=inv;view.innerHTML=n+editorHTML(inv);fitPreview();refresh();window.scrollTo(0,0);return}
  if((r.v==='business'||r.v==='team')&&!admin){view.innerHTML=n+`<div class="card empty"><h3>Owner only</h3><p>Business details, numbering and terms are managed by the owner.</p><a class="btn" href="#invoices">Back to invoices</a></div>`;return}
- view.innerHTML=n+({invoices:listHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
+ view.innerHTML=n+({invoices:listHTML,events:plannerHTML,clients:clientsHTML,prices:pricesHTML,business:businessHTML,team:teamHTML})[r.v]();
  if(r.v==='team'&&!render.inv){render.inv=1;loadInvites()}
  if(r.v==='prices'&&!admin)for(const e of view.querySelectorAll('[data-cat]'))e.disabled=true;
  if(r.v==='invoices')drawRows();
 }
 function soft(col){const r=route();
+ if(r.v==='events'){render();return}
+ if(r.v==='event'){if(['events','tasks','team'].includes(col)&&!view.contains(document.activeElement))render();return}
  if(r.v==='invoices')render();
  else if(r.v==='clients'&&col!=='catalog'&&!view.contains(document.activeElement))render();
  else if(r.v==='prices'&&col==='catalog'&&!view.contains(document.activeElement))render();
@@ -254,7 +261,7 @@ function editorHTML(inv){
  <section><h3>Notes and terms</h3>
  <label>Note to client<textarea data-f="notes" placeholder="Anything special about this booking">${esc(inv.notes)}</textarea></label>
  <label>Terms<textarea data-f="terms">${esc(inv.terms)}</textarea></label></section>
- <div class="actions"><button class="btn" type="button" data-act="dup">Duplicate</button><button class="btn" type="button" data-act="void" id="voidbtn">${inv.void?'Restore invoice':'Void invoice'}</button>${admin?'<button class="btn warn" type="button" data-act="del" id="delbtn">Delete</button>':''}</div>
+ <div class="actions"><button class="btn gold" type="button" data-act="planev">Plan this event</button><button class="btn" type="button" data-act="dup">Duplicate</button><button class="btn" type="button" data-act="void" id="voidbtn">${inv.void?'Restore invoice':'Void invoice'}</button>${admin?'<button class="btn warn" type="button" data-act="del" id="delbtn">Delete</button>':''}</div>
  </div>
  <div class="side"><div class="pv" id="pv"><div class="pvin" id="pvin"></div></div><p style="margin:0;font-size:13px;color:var(--mute)">Live preview. The PDF matches this page, sized for US Letter.</p></div></div>`;
 }
@@ -345,12 +352,12 @@ function businessHTML(){
 let invites=[];
 function teamHTML(){
  const ms=Object.values(team).sort((a,b)=>(a.role===b.role?0:a.role==='owner'?-1:1)||(a.name||a.email).localeCompare(b.name||b.email));
- return `<div class="head"><div class="sp"><h1>Team</h1><p>Invite people by email. They sign in with a link sent to that address. Owners manage prices, business details and the team, and can delete. Team members create and edit invoices, clients and payments.</p></div></div>
+ return `<div class="head"><div class="sp"><h1>Team</h1><p>Invite people by email and give each a designation, such as Lead decorator or Florist, which shows when you assign tasks. They sign in with a link sent to that address. Owners manage prices, business details and the team, and can delete. Team members create and edit invoices, clients and payments.</p></div></div>
  <div class="form" style="max-width:900px">
  <section><h3>Invite someone</h3><form id="invform" class="g3" style="align-items:end"><label>Email<input type="email" id="ivem" required placeholder="name@example.com"></label><label>Name<input type="text" id="ivnm" placeholder="Their name"></label><label>Access<select id="ivrole"><option value="staff">Team</option><option value="owner">Owner</option></select></label><button class="btn pri" type="submit">${PLUS}Send invite</button></form>
  <p style="margin:0;font-size:13px;color:var(--mute)">Then send them this site's address. They type their email on the sign-in page and get a link.</p></section>
  <section><h3>Waiting to sign in</h3><div id="invlist">${invites.length?invites.map(i=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(i.name||'')} <span style="color:var(--mute)">${esc(i.email)}</span></span><span class="pill Draft">${i.role==='owner'?'Owner':'Team'}</span><button class="btn sm ghost" type="button" data-uninvite="${esc(i.email)}">Cancel</button></div>`).join(''):'<p style="margin:0;color:var(--mute);font-size:14px">No pending invites.</p>'}</div></section>
- <section><h3>Members</h3><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Status</th></tr></thead><tbody>${ms.map(m=>{const self=m.user_id===me;return `<tr><td><input data-tm="${esc(m.user_id)}" data-k="name" value="${esc(m.name)}" aria-label="Name"></td><td>${esc(m.email)}${self?' <small style="color:var(--mute)">(you)</small>':''}</td>
+ <section><h3>Members</h3><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Designation</th><th>Email</th><th>Access</th><th>Status</th></tr></thead><tbody>${ms.map(m=>{const self=m.user_id===me;return `<tr><td><input data-tm="${esc(m.user_id)}" data-k="name" value="${esc(m.name)}" aria-label="Name"></td><td><input data-tm="${esc(m.user_id)}" data-k="designation" value="${esc(m.designation)}" placeholder="e.g. Lead decorator" aria-label="Designation"></td><td>${esc(m.email)}${self?' <small style="color:var(--mute)">(you)</small>':''}</td>
  <td><select data-tm="${esc(m.user_id)}" data-k="role" aria-label="Access" ${self?'disabled':''}><option value="staff" ${m.role==='staff'?'selected':''}>Team</option><option value="owner" ${m.role==='owner'?'selected':''}>Owner</option></select></td>
  <td>${self?'Active':`<button class="btn sm ${m.active?'warn':''}" type="button" data-tmactive="${esc(m.user_id)}">${m.active?'Remove access':'Restore access'}</button>`}</td></tr>`}).join('')}</tbody></table></div></section></div>`;
 }
@@ -361,6 +368,111 @@ view.addEventListener('submit',async e=>{if(e.target.id!=='invform')return;e.pre
  if(error){toast('Could not invite: '+error.message);return}
  toast('Invited '+email);await loadInvites();const tm=await sb.from('team_members').select('*');for(const m of tm.data||[])team[m.user_id]=m;render()});
 async function tmUpdate(id,patch){const {error}=await sb.from('team_members').update(patch).eq('user_id',id);if(error)toast('Could not update: '+error.message);else{Object.assign(team[id],patch)}}
+
+/* ---------- event planner ---------- */
+const EV_STATUS=['Pending','Confirmed','Completed','Cancelled'];
+const TK_STATUS=['To do','In progress','Done'];
+const TEMPLATE=[['Confirm design, colours and final headcount',-21],['Order balloons, florals and custom signage',-14],['Collect remaining balance',-14],['Confirm venue access and setup time',-7],['Prepare rentals and pack decor',-2],['Load van and travel to venue',0],['Setup and styling on site',0],['Photos of finished setup',0],['Teardown and return rentals',1]];
+let evFilter='upcoming',curEv=null;
+const members=()=>Object.values(team).filter(m=>m.active).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));
+const mlabel=m=>esc(m.name||m.email)+(m.designation?` · ${esc(m.designation)}`:'');
+const who2=id=>id?(id===me?'You':esc(team[id]?.name||team[id]?.email||'Former teammate')):'Unassigned';
+const tasksOf=id=>Object.values(S.tasks).filter(t=>t.eventId===id).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||(a.createdAt||0)-(b.createdAt||0));
+const tkLate=t=>t.status!=='Done'&&t.due&&t.due<today();
+const evName=e=>e?(e.title||[e.client,evType(e)].filter(Boolean).join(' · ')||'Untitled event'):'Event';
+function evType2(e){return e.type==='Other'?((e.other||'').trim()||'Other'):(e.type||'')}
+function evBucket(e){if(e.status==='Cancelled')return 'cancelled';if(e.status==='Completed'||(e.date&&e.date<today()))return 'past';if(e.status==='Pending')return 'pending';return 'upcoming'}
+function progress(id){const ts=tasksOf(id),d=ts.filter(t=>t.status==='Done').length;return {n:ts.length,d,late:ts.filter(tkLate).length}}
+function daysTo(s){if(!s)return '';const n=Math.round((parse(s)-parse(today()))/864e5);return n===0?'Today':n===1?'Tomorrow':n>0?`In ${n} days`:`${-n} days ago`}
+
+function plannerHTML(){
+ const evs=Object.values(S.events),t=today(),t30=addDays(t,30);
+ const open=Object.values(S.tasks).filter(x=>x.status!=='Done'&&S.events[x.eventId]&&!['Cancelled','Completed'].includes(S.events[x.eventId].status));
+ const late=open.filter(tkLate),mine=open.filter(x=>x.assignee===me);
+ const soon=evs.filter(e=>evBucket(e)==='upcoming'&&e.date&&e.date<=t30);
+ const pend=evs.filter(e=>evBucket(e)==='pending');
+ const k=`<div class="kpis">
+ <div class="kpi"><small>Events in the next 30 days</small><b class="gold">${soon.length}</b><span>${soon.length?esc(soon.sort((a,b)=>a.date<b.date?-1:1).slice(0,2).map(e=>evName(e)+', '+short(e.date)).join(' · ')):'Calendar is clear'}</span></div>
+ <div class="kpi"><small>Pending, not yet booked</small><b>${pend.length}</b><span>${pend.length?'Waiting on the client to confirm':'Nothing waiting'}</span></div>
+ <div class="kpi"><small>Open tasks</small><b>${open.length}</b><span>${mine.length} assigned to you</span></div>
+ <div class="kpi"><small>Late tasks</small><b class="${late.length?'red':''}">${late.length}</b><span>${late.length?'Past their due date':'Everything on time'}</span></div></div>`;
+ const myList=mine.sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).slice(0,8);
+ const my=`<section class="card" style="margin-bottom:22px"><h3 style="margin:0 0 10px">My tasks</h3>${myList.length?myList.map(x=>taskLine(x,true)).join(''):'<p style="margin:0;color:var(--mute);font-size:14px">Nothing assigned to you right now.</p>'}</section>`;
+ const chips=[['upcoming','Upcoming'],['pending','Pending'],['past','Past'],['all','All']].map(([v,l])=>`<button class="chip" type="button" data-evfilter="${v}" aria-pressed="${evFilter===v}">${l}</button>`).join('');
+ let list=evs.filter(e=>evFilter==='all'||evBucket(e)===evFilter||(evFilter==='past'&&evBucket(e)==='cancelled'));
+ list.sort((a,b)=>evFilter==='past'?(b.date||'').localeCompare(a.date||''):(a.date||'9').localeCompare(b.date||'9'));
+ const rows=list.length?`<div class="scroll"><table class="list stack"><thead><tr><th>Event</th><th>Date</th><th>Venue</th><th>Lead</th><th>Tasks</th><th>Status</th></tr></thead><tbody>${list.map(e=>{const p=progress(e.id);return `<tr data-openev="${esc(e.id)}"><td><a href="#ev-${esc(e.id)}">${esc(evName(e))}</a><br><small style="color:var(--mute)">${esc(evType2(e))}</small></td><td>${short(e.date)||'No date'}<br><small style="color:var(--mute)">${esc(daysTo(e.date))}</small></td><td>${esc(e.venue||'')}</td><td>${e.lead?who2(e.lead):''}</td><td>${p.n?`<div class="prog" aria-label="${p.d} of ${p.n} done"><i style="width:${Math.round(p.d/p.n*100)}%"></i></div><small style="color:var(--mute)">${p.d} of ${p.n} done${p.late?` · <span style="color:var(--red)">${p.late} late</span>`:''}</small>`:'<small style="color:var(--mute)">No tasks yet</small>'}</td><td>${pill(e.status||'Pending')}</td></tr>`}).join('')}</tbody></table></div>`
+ :`<div class="empty">${evs.length?'No events in this view.':`<h3>No events yet</h3><p>Add an event when you get a booking, or open an invoice and choose Plan this event.</p><button class="btn pri" type="button" data-act="newevent">${PLUS}New event</button>`}</div>`;
+ return `<div class="head"><div class="sp"><h1>Event planner</h1><p>Every booking, who is responsible for each task, and what is still to do.</p></div><button class="btn pri" type="button" data-act="newevent">${PLUS}New event</button></div>${k}${my}
+ <div class="bar"><div class="chips" role="group" aria-label="Show">${chips}</div></div><div class="card" style="padding:0">${rows}</div>`;
+}
+function taskLine(x,withEvent){const e=S.events[x.eventId];const done=x.status==='Done';
+ return `<div class="tline${done?' done':''}"><button class="tick" type="button" data-tick="${esc(x.id)}" aria-pressed="${done}" aria-label="${done?'Mark not done':'Mark done'}: ${esc(x.title)}">${done?'✓':''}</button><div style="flex:1;min-width:0"><b>${esc(x.title||'Untitled task')}</b>${withEvent&&e?` <a href="#ev-${esc(e.id)}" style="font-size:13px">${esc(evName(e))}</a>`:''}<br><small style="color:${tkLate(x)?'var(--red)':'var(--mute)'}">${x.due?'Due '+short(x.due):'No due date'}${tkLate(x)?' · late':''}${x.status==='In progress'?' · in progress':''}${done&&x.doneBy?' · done by '+who2(x.doneBy).replace('You','you'):''}</small></div></div>`}
+
+function eventHTML(e){
+ const ms=members();
+ const f=(l,k,type='text',extra='')=>`<label>${l}<input type="${type}" data-ev="${k}" value="${esc(e[k])}" ${extra}></label>`;
+ const invs=Object.values(S.invoices).filter(i=>!i.void).sort((a,b)=>(b.issueDate||'').localeCompare(a.issueDate||''));
+ const li=e.invoiceId&&S.invoices[e.invoiceId];
+ const ts=tasksOf(e.id),p=progress(e.id);
+ return `<div class="head"><div class="sp"><a href="#events" style="font-size:14px">← Event planner</a><h1>${esc(evName(e))}</h1><p>${e.date?fmt(e.date)+' · '+esc(daysTo(e.date)):'No date yet'}${e.createdBy?' · Added by '+who2(e.createdBy).replace('You','you'):''}</p></div>${pill(e.status||'Pending')}</div>
+ <div class="evgrid"><div class="form">
+ <section><h3>Event</h3>
+ <div class="g2">${f('Event name','title','text','placeholder="e.g. Sha\'s 30th birthday"')}<label>Status<select data-ev="status">${EV_STATUS.map(s=>`<option ${(e.status||'Pending')===s?'selected':''}>${s}</option>`).join('')}</select></label>
+ <label>Occasion<select data-ev="type">${EVENTS.map(s=>`<option ${e.type===s?'selected':''}>${s}</option>`).join('')}</select></label><label id="evother" ${e.type==='Other'?'':'hidden'}>Describe the occasion<input data-ev="other" value="${esc(e.other)}"></label>
+ ${f('Date','date','date')}${f('Start time','time','time')}${f('Setup starts','setup','time')}${f('Guests','guests','number','min="0"')}</div>
+ ${f('Venue and address','venue')}
+ <div class="g2">${f('Client','client','text','list="evcl"')}${f('Client phone','phone','tel')}</div><datalist id="evcl">${clientOptions()}</datalist>
+ <div class="g2"><label>Lead on the day<select data-ev="lead"><option value="">Not set</option>${ms.map(m=>`<option value="${esc(m.user_id)}" ${e.lead===m.user_id?'selected':''}>${mlabel(m)}</option>`).join('')}</select></label>
+ <label>Invoice<select data-ev="invoiceId"><option value="">Not linked</option>${invs.map(i=>`<option value="${esc(i.id)}" ${e.invoiceId===i.id?'selected':''}>${esc(i.number)} · ${esc(i.client?.name||'')}</option>`).join('')}</select></label></div>
+ ${li?`<p style="margin:0;font-size:14px"><a href="#inv-${esc(li.id)}">Open ${esc(li.number)}</a> · ${pill(status(li))} · Balance ${money(calc(li).balance)}</p>`:''}
+ <label>Notes, theme and colours<textarea data-ev="notes" rows="4">${esc(e.notes)}</textarea></label></section>
+ ${admin?`<div class="actions"><button class="btn warn" type="button" data-act="delevent">Delete event</button></div>`:''}
+ </div>
+ <div class="form"><section><div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;flex:1">Tasks</h3><small style="color:var(--mute)">${p.d} of ${p.n} done</small></div>
+ ${p.n?`<div class="prog" style="margin:2px 0 4px"><i style="width:${Math.round(p.d/p.n*100)}%"></i></div>`:''}
+ <div id="tasks">${ts.map(t=>taskRow(t,ms)).join('')||'<p style="margin:0;color:var(--mute);font-size:14px">No tasks yet. Add one, or start from the standard checklist and adjust it.</p>'}</div>
+ <div class="actions"><button class="btn" type="button" data-act="addtask">${PLUS}Add task</button>${ts.length?'':'<button class="btn gold" type="button" data-act="template">Use standard checklist</button>'}</div></section></div></div>`;
+}
+function taskRow(t,ms=members()){const done=t.status==='Done';
+ return `<div class="trow${done?' done':''}" data-trow="${esc(t.id)}"><button class="tick" type="button" data-tick="${esc(t.id)}" aria-pressed="${done}" aria-label="${done?'Mark not done':'Mark done'}">${done?'✓':''}</button>
+ <div class="tbody"><input data-tk="${esc(t.id)}" data-k="title" value="${esc(t.title)}" aria-label="Task" placeholder="What needs doing">
+ <div class="tmeta"><select data-tk="${esc(t.id)}" data-k="assignee" aria-label="Responsible"><option value="">Unassigned</option>${ms.map(m=>`<option value="${esc(m.user_id)}" ${t.assignee===m.user_id?'selected':''}>${mlabel(m)}</option>`).join('')}${t.assignee&&!ms.find(m=>m.user_id===t.assignee)?`<option value="${esc(t.assignee)}" selected>${who2(t.assignee)}</option>`:''}</select>
+ <input type="date" data-tk="${esc(t.id)}" data-k="due" value="${esc(t.due)}" aria-label="Due date" ${tkLate(t)?'class="late"':''}>
+ <select data-tk="${esc(t.id)}" data-k="status" aria-label="Status">${TK_STATUS.map(s=>`<option ${(t.status||'To do')===s?'selected':''}>${s}</option>`).join('')}</select></div>
+ ${t.updatedBy?`<small style="color:var(--mute)">${done&&t.doneBy?'Done by '+who2(t.doneBy).replace('You','you')+(t.doneAt?', '+new Date(t.doneAt).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''):'Last update by '+who2(t.updatedBy).replace('You','you')}</small>`:''}</div>
+ <button class="iconbtn" type="button" data-deltask="${esc(t.id)}" aria-label="Delete task">${X}</button></div>`}
+
+function newEvent(from={}){const id=uid();const s={id,title:'',type:'Birthday',other:'',date:'',time:'',setup:'',guests:'',venue:'',client:'',phone:'',lead:'',invoiceId:'',notes:'',status:'Pending',createdAt:Date.now(),createdBy:me,...from};
+ S.events[id]=s;save('events',id);location.hash='ev-'+id}
+function planFromInvoice(inv){const ex=Object.values(S.events).find(e=>e.invoiceId===inv.id);if(ex){location.hash='ev-'+ex.id;return}
+ newEvent({title:[inv.client?.name,evType(inv.event)].filter(Boolean).join(' · '),type:inv.event?.type||'Birthday',other:inv.event?.other||'',date:inv.event?.date||'',venue:inv.event?.venue||'',guests:inv.event?.guests||'',client:inv.client?.name||'',phone:inv.client?.phone||'',invoiceId:inv.id,status:(inv.payments||[]).length?'Confirmed':'Pending'})}
+function addTask(evId,title='',due=''){const id=uid()+Math.random().toString(36).slice(2,4);S.tasks[id]={id,eventId:evId,title,due,assignee:'',status:'To do',createdAt:Date.now()};save('tasks',id);return id}
+function setTask(id,patch){const t=S.tasks[id];if(!t)return;Object.assign(t,patch);
+ if('status' in patch){if(patch.status==='Done'){t.doneBy=me;t.doneAt=Date.now()}else{t.doneBy='';t.doneAt=0}}
+ t.updatedBy=me;save('tasks',id)}
+function redrawTasks(){if(!curEv)return;const box=$('#tasks');if(!box)return render();const f=document.activeElement,sel=f&&box.contains(f)&&f.dataset.tk?`[data-tk="${f.dataset.tk}"][data-k="${f.dataset.k}"]`:null;render();if(sel)document.querySelector(sel)?.focus()}
+
+view.addEventListener('input',e=>{const el=e.target;
+ if(el.dataset.ev&&curEv){const k=el.dataset.ev;curEv[k]=k==='guests'?(el.value===''?'':+el.value):el.value;curEv.updatedBy=me;save('events',curEv.id);
+  if(k==='type'){const o=$('#evother');if(o)o.hidden=el.value!=='Other'}
+  if(k==='client'){const c=Object.values(S.clients).find(x=>(x.name||'').toLowerCase()===el.value.trim().toLowerCase());if(c&&c.phone&&!curEv.phone){curEv.phone=c.phone;const p=document.querySelector('[data-ev="phone"]');if(p)p.value=c.phone}}
+  if(['status','lead','invoiceId','date'].includes(k)&&el.tagName==='SELECT')render();return}
+ if(el.dataset.tk){const id=el.dataset.tk,k=el.dataset.k;if(k==='title'){setTask(id,{title:el.value});return}setTask(id,{[k]:el.value});if(k!=='due')redrawTasks();return}
+});
+view.addEventListener('click',e=>{const b=e.target.closest('button,tr[data-openev]');if(!b)return;
+ if(b.matches('tr[data-openev]')){if(!e.target.closest('a'))location.hash='ev-'+b.dataset.openev;return}
+ if(b.dataset.evfilter){evFilter=b.dataset.evfilter;render();return}
+ if(b.dataset.tick){const t=S.tasks[b.dataset.tick];if(t){setTask(t.id,{status:t.status==='Done'?'To do':'Done'});route().v==='event'?redrawTasks():render()}return}
+ if(b.dataset.deltask){remove('tasks',b.dataset.deltask);redrawTasks();return}
+ const a=b.dataset.act;
+ if(a==='newevent')return newEvent();
+ if(a==='planev'&&cur)return planFromInvoice(cur);
+ if(a==='addtask'&&curEv){const id=addTask(curEv.id);render();document.querySelector(`[data-tk="${id}"][data-k="title"]`)?.focus();return}
+ if(a==='template'&&curEv){for(const [title,off] of TEMPLATE)addTask(curEv.id,title,curEv.date?addDays(curEv.date,off):'');render();toast('Standard checklist added. Assign each task to someone.');return}
+ if(a==='delevent'&&curEv){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to delete the event and its tasks';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete event'}},4000);return}
+  const id=curEv.id;for(const t of tasksOf(id))remove('tasks',t.id);curEv=null;remove('events',id);toast('Event deleted');location.hash='events';return}
+});
 
 /* ---------- import ---------- */
 async function importData(file){

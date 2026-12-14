@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ardelle Studio</title>
+<title>Ardelle Portal</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="favicon.png">
 <meta name="claude:search" content="An invoicing tool for an events and decor studio. Create branded invoices for parties and celebrations, pick packages and rentals from a price list, apply sales tax, discounts and a retainer, record payments and download a PDF. Ivory, black and gold styling with a serif display face, like a boutique billing app.">
@@ -153,14 +153,22 @@ dialog textarea{min-height:300px;font-size:14px}
 .paper .void{color:#A1352A;font-weight:600;letter-spacing:.2em;font-size:12px;text-align:right;margin-top:6px}
 
 @media(max-width:600px){h1{font-size:32px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}.bar input[type=search]{max-width:none;margin-left:0}}
+.prog{height:6px;border-radius:6px;background:var(--soft);overflow:hidden;min-width:90px}.prog i{display:block;height:100%;background:#B8934A;border-radius:6px}
+.pill.Pending{background:var(--soft);color:var(--gold)}.pill.Confirmed{background:#0F3B2E;color:#F5F1E8}.pill.Completed{background:light-dark(#E3F0E6,#1F3527);color:var(--green)}.pill.Cancelled{background:var(--soft);color:var(--mute);text-decoration:line-through}
+.evgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}@media(max-width:900px){.evgrid{grid-template-columns:1fr}}
+.tick{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid #B8934A;background:var(--card);color:#141210;cursor:pointer;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0;min-height:0}.tick[aria-pressed=true]{background:#B8934A}
+.tline{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.tline:last-child{border-bottom:0}.tline.done b{text-decoration:line-through;color:var(--mute)}
+.trow{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.trow .tick{margin-top:8px}.tbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.tmeta{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}@media(max-width:600px){.tmeta{grid-template-columns:1fr 1fr}.tmeta select:first-child{grid-column:1/-1}}
+.trow.done input[data-k=title]{text-decoration:line-through;color:var(--mute)}input.late{border-color:var(--red);color:var(--red)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body class="out">
 <header class="top"><div class="in">
-<a class="brand" href="#invoices" title="Ardelle Studio"><img src="mark.png" alt=""><div><b>ARDELLE</b><span>Employee area · Invoicing</span></div></a>
+<a class="brand" href="#invoices" title="Ardelle Portal"><img src="mark.png" alt=""><div><b>ARDELLE</b><span>Portal</span></div></a>
 <nav aria-label="Sections">
+<a href="#events" data-nav="events">Event planner</a>
 <a href="#invoices" data-nav="invoices">Invoices</a>
 <a href="#clients" data-nav="clients">Clients</a>
 <a href="#prices" data-nav="prices">Price list</a>
@@ -169,12 +177,12 @@ dialog textarea{min-height:300px;font-size:14px}
 </nav>
 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div id="who" style="font-size:12px;color:#E6C886"></div><div id="savestate" aria-live="polite"></div><button type="button" id="signout" hidden style="background:none;border:0;color:#D8D0C2;font-size:12px;cursor:pointer;padding:4px 0;min-height:0">Sign out</button></div>
 </div></header>
-<main id="view"><p class="empty">Opening the studio…</p></main>
+<main id="view"><p class="empty">Opening the portal…</p></main>
 <div id="pdfhost" aria-hidden="true"></div>
 <dialog id="dlg"><h3 id="dlgt">Email text</h3><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Copy this into your email or text message, and attach the PDF.</p><textarea id="dlgx" aria-label="Email text"></textarea><div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="dlgc" type="button">Close</button><button class="btn pri" id="dlgcopy" type="button">Copy text</button></div></dialog>
 
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=1797258477"></script>
-<script src="app.js?v=1797258477"></script>
+<script src="config.js?v=1797258823"></script>
+<script src="app.js?v=1797258823"></script>
 </body>
 </html>
