@@ -1,0 +1,9 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/studio/*
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex
+  Cache-Control: no-cache

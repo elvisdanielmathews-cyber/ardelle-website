@@ -1,0 +1,5 @@
+# Never commit client data or keys
+*.export.json
+ardelle-invoicing-export.json
+.env
+.DS_Store

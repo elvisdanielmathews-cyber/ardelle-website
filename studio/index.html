@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ardelle Studio</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.png">
+<meta name="claude:search" content="An invoicing tool for an events and decor studio. Create branded invoices for parties and celebrations, pick packages and rentals from a price list, apply sales tax, discounts and a retainer, record payments and download a PDF. Ivory, black and gold styling with a serif display face, like a boutique billing app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Cinzel:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F5F1E8,#141210);--card:light-dark(#FFFFFF,#1E1B17);--ink:light-dark(#141210,#F3EEE5);--mute:light-dark(#5E574C,#B5AC9E);--line:light-dark(#E3DCCF,#3A342C);--gold:light-dark(#7E5E24,#D9B36A);--soft:light-dark(#F1EADD,#2A251F);--red:light-dark(#A1352A,#F08A7A);--green:light-dark(#2F6B45,#8FCFA3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body.out nav,body.out #savestate{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:40px}h2{font-size:28px}h3{font-size:21px}
+a{color:var(--gold)}
+.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%;min-height:44px}
+textarea{min-height:88px;resize:vertical;line-height:1.45}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid #B8934A;outline-offset:1px}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:#B8934A}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute);font-weight:500}
+.btn{font-family:Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-size:14px;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:#B8934A}
+.btn.pri{background:#141210;color:#F3EEE5;border-color:#141210}
+:root[data-theme=dark] .btn.pri{background:#D9B36A;color:#141210;border-color:#D9B36A}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:#D9B36A;color:#141210;border-color:#D9B36A}}
+.btn.gold{background:#B8934A;color:#141210;border-color:#B8934A}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}
+.btn.warn{color:var(--red)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.ico{width:18px;height:18px;flex:none}
+
+header.top{background:#0F3B2E;color:#F3EEE5}
+.top .in{max-width:1320px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:#F3EEE5;margin-right:auto}
+.brand img{width:44px;height:44px}
+.brand b{font:500 22px/1 Cinzel,Georgia,serif;letter-spacing:.18em}
+.brand span{display:block;font-size:12px;color:#CBB98F;margin-top:3px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#D8D0C2;text-decoration:none;padding:10px 14px;border-radius:999px;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{color:#fff}
+nav a[aria-current=page]{background:#164C3C;color:#E6C886}
+#savestate{font-size:12px;color:#B5AC9E;min-width:70px;text-align:right}
+
+main{max-width:1320px;margin:auto;padding:28px 20px 80px}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.head .sp{margin-right:auto}
+.head p{margin:6px 0 0;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.notice{background:var(--soft);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:14px}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:22px}
+.kpi{background:var(--card);padding:18px 20px}
+.kpi small{color:var(--mute);font-size:13px}
+.kpi b{display:block;font:600 34px/1.1 'Cormorant Garamond',serif;margin-top:4px}
+.kpi b.gold{color:var(--gold)}.kpi b.red{color:var(--red)}
+.kpi span{font-size:13px;color:var(--mute)}
+
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:#141210;color:#F3EEE5;border-color:#141210}
+.bar input[type=search]{max-width:280px;margin-left:auto}
+
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.list tbody tr{cursor:pointer}
+.list tbody tr:hover{background:var(--soft)}
+.list a{color:var(--ink);font-weight:600;text-decoration:none}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.pill.Draft{background:var(--soft);color:var(--mute)}
+.pill.Sent,.pill.Part{border-color:var(--line);color:var(--ink)}
+.pill.Deposit{background:#B8934A;color:#141210}
+.pill.Paid{background:light-dark(#E3F0E6,#1F3527);color:var(--green)}
+.pill.Overdue{background:light-dark(#F7E1DD,#3B1F1B);color:var(--red)}
+.pill.Void{background:var(--soft);color:var(--mute);text-decoration:line-through}
+.empty{padding:48px 20px;text-align:center;color:var(--mute)}
+.empty h3{color:var(--ink);margin-bottom:8px}
+
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:start}
+@media(max-width:1000px){.ed{grid-template-columns:minmax(0,1fr)}}
+.form{display:flex;flex-direction:column;gap:16px}
+.form section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.form section h3{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.items{display:flex;flex-direction:column;gap:10px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 70px 110px 44px;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.it .full{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.it .full input[type=text]{flex:1 1 220px}
+.it .amt{font-size:13px;color:var(--mute);margin-left:auto;font-variant-numeric:tabular-nums}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.iconbtn{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--mute)}
+.iconbtn:hover{color:var(--red);border-color:var(--red)}
+.pay{display:grid;grid-template-columns:150px 120px minmax(0,1fr) 44px;gap:8px}
+@media(max-width:600px){.it{grid-template-columns:minmax(0,1fr) 64px 96px}.it .iconbtn{grid-column:3;grid-row:1}.it>label:first-child{grid-column:1/3}.pay{grid-template-columns:1fr 1fr}.pay .iconbtn{justify-self:end}}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-variant-numeric:tabular-nums;font-size:14px}
+.sum b{font-size:16px}
+.sum .bal{font:600 26px 'Cormorant Garamond',serif;color:var(--gold)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.side{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
+@media(max-width:1000px){.side{position:static}}
+.pv{width:100%;overflow:hidden;border-radius:6px;box-shadow:0 14px 40px rgba(20,18,16,.16);background:#fff}
+.pvin{width:816px;transform-origin:0 0}
+#pdfhost{position:fixed;left:-12000px;top:0;width:816px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#141210;color:#F3EEE5;padding:12px 18px;border-radius:999px;font-size:14px;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:min(640px,94vw);width:100%;padding:20px}
+dialog::backdrop{background:rgba(20,18,16,.45)}
+dialog textarea{min-height:300px;font-size:14px}
+
+/* Invoice paper: fixed light colours in every theme */
+.paper{width:816px;min-height:1056px;background:#fff;color:#141210;padding:60px 64px 48px;display:flex;flex-direction:column;font:12.5px/1.5 Inter,Arial,sans-serif}
+.paper .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:24px}
+.paper .ph img{width:290px;height:auto;display:block}
+.paper .ttl{text-align:right}
+.paper .ttl h1{font:500 46px/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.06em;color:#0F3B2E}
+.paper .ttl div{margin-top:8px;color:#5E574C}
+.paper .ttl b{color:#141210}
+.paper .rule{height:1px;background:#B8934A;margin:26px 0}
+.paper .two{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.paper .lbl{font-size:10px;font-weight:600;letter-spacing:.16em;color:#8A6A2E;margin-bottom:6px}
+.paper .two p{margin:0;white-space:pre-line}
+.paper .nm{font:600 19px/1.2 'Cormorant Garamond',Georgia,serif;color:#0F3B2E}
+.paper table{margin-top:28px;font-size:12.5px}
+.paper th{color:#8A6A2E;font-size:10px;letter-spacing:.16em;border-bottom:1px solid #B8934A;padding:8px 6px}
+.paper td{border-bottom:1px solid #EDE6D8;padding:11px 6px;vertical-align:top}
+.paper td small{display:block;color:#5E574C;font-size:11.5px;margin-top:2px}
+.paper td.empty{color:#9A9184;text-align:center;padding:28px}
+.paper .tot{display:flex;justify-content:flex-end;margin-top:16px}
+.paper .tot dl{display:grid;grid-template-columns:auto 164px;gap:6px 0;margin:0;font-variant-numeric:tabular-nums}
+.paper .tot dt{color:#5E574C;padding-right:24px}
+.paper .tot dd{margin:0;text-align:right}
+.paper .tot .big{border-top:1px solid #B8934A;padding-top:10px;margin-top:4px;font:600 22px/1 'Cormorant Garamond',Georgia,serif;color:#141210}
+.paper .tot .due{font:600 24px/1 'Cormorant Garamond',Georgia,serif;color:#8A6A2E}
+.paper .sched{margin-top:26px;background:#F5F1E8;border:1px solid #E8DDC6;border-radius:4px;padding:16px 18px;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.paper .sched b{font:600 18px 'Cormorant Garamond',Georgia,serif}
+.paper .sched .st{font-size:11px;color:#2F6B45;font-weight:600}
+.paper .sched .st.no{color:#8A6A2E}
+.paper .meta{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:26px}
+.paper .meta p{margin:0;white-space:pre-line;color:#2E2A25}
+.paper .foot{margin-top:auto;padding-top:30px;text-align:center;color:#5E574C;font-size:11px}
+.paper .foot i{display:block;font:italic 500 18px 'Cormorant Garamond',Georgia,serif;color:#8A6A2E;margin-bottom:8px}
+.paper .void{color:#A1352A;font-weight:600;letter-spacing:.2em;font-size:12px;text-align:right;margin-top:6px}
+
+@media(max-width:600px){h1{font-size:32px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:12px}.stack td:empty{display:none}.bar input[type=search]{max-width:none;margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body class="out">
+<header class="top"><div class="in">
+<a class="brand" href="#invoices" title="Ardelle Studio"><img src="mark.png" alt=""><div><b>ARDELLE</b><span>Employee area · Invoicing</span></div></a>
+<nav aria-label="Sections">
+<a href="#invoices" data-nav="invoices">Invoices</a>
+<a href="#clients" data-nav="clients">Clients</a>
+<a href="#prices" data-nav="prices">Price list</a>
+<a href="#business" data-nav="business" data-owner hidden>Business details</a>
+<a href="#team" data-nav="team" data-owner hidden>Team</a>
+</nav>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><div id="who" style="font-size:12px;color:#E6C886"></div><div id="savestate" aria-live="polite"></div><button type="button" id="signout" hidden style="background:none;border:0;color:#D8D0C2;font-size:12px;cursor:pointer;padding:4px 0;min-height:0">Sign out</button></div>
+</div></header>
+<main id="view"><p class="empty">Opening the studio…</p></main>
+<div id="pdfhost" aria-hidden="true"></div>
+<dialog id="dlg"><h3 id="dlgt">Email text</h3><p style="color:var(--mute);font-size:14px;margin:6px 0 12px">Copy this into your email or text message, and attach the PDF.</p><textarea id="dlgx" aria-label="Email text"></textarea><div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn" id="dlgc" type="button">Close</button><button class="btn pri" id="dlgcopy" type="button">Copy text</button></div></dialog>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
