@@ -193,7 +193,7 @@ function drawRows(){
  all.sort((a,b)=>(b.i.issueDate||'').localeCompare(a.i.issueDate||'')||(b.i.createdAt||0)-(a.i.createdAt||0));
  if(!Object.keys(S.invoices).length){box.innerHTML=`<div class="empty"><h3>No invoices yet</h3><p>Start one for your next booking. Your packages and rentals come from the price list.</p><button class="btn pri" type="button" data-act="new">${PLUS}New invoice</button></div>`;return}
  if(!all.length){box.innerHTML=`<div class="empty">No invoices match this view.</div>`;return}
- box.innerHTML=`<div class="scroll"><table class="list stack"><thead><tr><th>Invoice</th><th>Client</th><th>Event</th><th>Event date</th><th class="n">Total</th><th class="n">Balance</th><th>Status</th></tr></thead><tbody>${all.map(x=>`<tr data-open="${esc(x.i.id)}"><td><a href="#inv-${esc(x.i.id)}">${esc(x.i.number)}</a></td><td>${esc(x.i.client?.name||'No client yet')}</td><td>${esc(evType(x.i.event))}</td><td>${short(x.i.event?.date)}</td><td class="n">${money(x.c.total)}</td><td class="n">${money(x.c.balance)}</td><td>${pill(x.s)}</td></tr>`).join('')}</tbody></table></div>`;
+ box.innerHTML=`<div class="scroll"><table class="list stack"><thead><tr><th>Invoice</th><th>Client</th><th>Event</th><th>Event date</th><th class="n">Total</th><th class="n">Balance</th><th>Status</th>${admin?'<th><span class="sr">Delete</span></th>':''}</tr></thead><tbody>${all.map(x=>`<tr data-open="${esc(x.i.id)}"><td><a href="#inv-${esc(x.i.id)}">${esc(x.i.number)}</a></td><td>${esc(x.i.client?.name||'No client yet')}</td><td>${esc(evType(x.i.event))}</td><td>${short(x.i.event?.date)}</td><td class="n">${money(x.c.total)}</td><td class="n">${money(x.c.balance)}</td><td>${pill(x.s)}</td>${admin?`<td><button class="btn sm ghost warn" type="button" data-dellist="${esc(x.i.id)}" aria-label="Delete invoice ${esc(x.i.number)}">Delete</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
 function nextNumber(){
  const s=S.settings;let max=0;
@@ -403,6 +403,8 @@ view.addEventListener('click',e=>{
  const b=e.target.closest('button,tr[data-open]');if(!b)return;
  if(b.matches('tr[data-open]')){if(!e.target.closest('a'))location.hash='inv-'+b.dataset.open;return}
  const a=b.dataset.act;
+ if(b.dataset.dellist){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap to confirm';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Delete'}},4000);return}
+  const id=b.dataset.dellist,num=S.invoices[id]?.number||'Invoice';remove('invoices',id);toast(num+' deleted');render();return}
  if(b.dataset.uninvite){sb.from('invites').delete().eq('email',b.dataset.uninvite).then(loadInvites);return}
  if(b.dataset.tmactive){const m=team[b.dataset.tmactive];tmUpdate(m.user_id,{active:!m.active}).then(()=>render());return}
  if(b.dataset.filter){filter=b.dataset.filter;for(const c of document.querySelectorAll('[data-filter]'))c.setAttribute('aria-pressed',c===b);drawRows();return}
